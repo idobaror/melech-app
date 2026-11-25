@@ -72,10 +72,10 @@ function crewMessage(e, c, cf) {
     `שובצת לאירוע *${e.displayName || e.name}*`,
     c.role ? `🎤 תפקיד: ${c.role}` : null,
     c.note ? `💬 ${c.note}` : null,
+    // הקישור לאפליקציה לפני הניווט — ווטסאפ מציג תצוגה מקדימה של הקישור הראשון
+    `${CONFIRM_ARRIVAL ? 'לאישור הגעה ולכל הפרטים' : 'לכל הפרטים'}: ${APP_URL}${eventHref(e)}`,
     '',
-    ...eventDetailLines(e, cf),
-    '',
-    `${CONFIRM_ARRIVAL ? 'לאישור הגעה ולכל הפרטים' : 'לכל הפרטים'}: ${APP_URL}${eventHref(e)}`
+    ...eventDetailLines(e, cf)
   ].filter(x => x !== null).join('\n');
 }
 
@@ -83,12 +83,12 @@ function crewMessage(e, c, cf) {
 function crewGroupMessage(e, crew, cf) {
   return [
     `🎤 *${e.displayName || e.name}*`,
+    `${CONFIRM_ARRIVAL ? 'לאישור הגעה ולפרטים' : 'לכל הפרטים'}: ${APP_URL}${eventHref(e)}`,
+    '',
     ...eventDetailLines(e, cf),
     '',
     '*הצוות:*',
-    ...crew.map(c => `• ${c.name}${c.role ? ' — ' + c.role : ''}`),
-    '',
-    `${CONFIRM_ARRIVAL ? 'לאישור הגעה ולפרטים' : 'לכל הפרטים'}: ${APP_URL}${eventHref(e)}`
+    ...crew.map(c => `• ${c.name}${c.role ? ' — ' + c.role : ''}`)
   ].filter(x => x !== null).join('\n');
 }
 
@@ -755,7 +755,7 @@ function eventFieldRows(e, cf) {
 }
 
 function eventCopyText(e, cf) {
-  return [`🎤 *${e.displayName || e.name}*`, ...eventDetailLines(e, cf), '', `${APP_URL}${eventHref(e)}`].join('\n');
+  return [`🎤 *${e.displayName || e.name}*`, `לכל הפרטים: ${APP_URL}${eventHref(e)}`, '', ...eventDetailLines(e, cf)].join('\n');
 }
 
 function detailsCard(d, opts) {
