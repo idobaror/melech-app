@@ -8,7 +8,7 @@ function eventItem(e, sub, extraBadge, href) {
   return `<a class="item${isOpenStatus(e.status) ? ' is-open' : ''}" href="${href || eventHref(e)}">
     ${dateBox(e.date)}
     <div class="grow">
-      <div class="title">${esc(e.name)}${e.proposalFor ? ` <span class="tag-for">${esc(e.proposalFor)}</span>` : ''}</div>
+      <div class="title">${esc(e.name)}${e.tickets ? ' <span class="tag-tix">🎟️ כרטיסים</span>' : ''}${e.proposalFor ? ` <span class="tag-for">${esc(e.proposalFor)}</span>` : ''}</div>
       <div class="sub">${sub != null ? sub : esc([e.startTime, e.eventType].filter(Boolean).join(' · '))}</div>
     </div>
     ${extraBadge || ''}
@@ -738,6 +738,7 @@ function eventFieldRows(e, cf) {
     ['מיקום', e.location ? `${esc(e.location)} <a class="small" href="${wazeLink(address || e.location)}" target="_blank">ניווט</a>` : ''],
     ['כתובת מדויקת', address && address !== e.location ? esc(address) : ''],
     ['מוצר', esc(e.eventType || '')],
+    ['מכירת כרטיסים', e.tickets ? `<span class="tag-tix">🎟️ כן</span>${e.tickets.price ? ` · עלות כרטיס משוערת: <b>${esc(ticketPriceText(e.tickets.price))}</b>` : ''}` : ''],
     ['הצעה עבור', e.proposalFor ? `<span class="tag-for">${esc(e.proposalFor)}</span>` : ''],
     ['הגברה', esc(e.amplification || '')],
     ['מה חוגגים', esc(v('celebrating'))],
@@ -760,6 +761,7 @@ function eventCopyText(e, cf) {
 
 function detailsCard(d, opts) {
   const e = d.event, cf = d.clientForm;
+  if (d.tickets) e.tickets = d.tickets;
   const missing = cf && cf.fields ? cf.fields.filter(f => !f.value && f.id !== 'title') : [];
   const link = cf && cf.token ? clientFormLink(cf.token) : '';
   const clientMsg = `היי! כדי שנגיע מוכנים ל${e.displayName || e.name}${e.date ? ' ב-' + e.date.split('-').reverse().join('/') : ''}, נשמח שתשלימו כמה פרטים כאן:\n${link}\nתודה, צוות מלך הקסטות 👑`;

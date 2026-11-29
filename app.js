@@ -32,6 +32,9 @@ function parseIso(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
+// עלות כרטיס: "120" → "₪120", טקסט חופשי נשאר כמו שהוא
+function ticketPriceText(v) { const s = String(v || '').trim(); return /^\d[\d,.]*$/.test(s) ? '₪' + s : s; }
+
 // מועד פנייה: "2026-11-23 14:35" → "פנייה 23/11/26 14:35"
 function inquiryText(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(s || '');

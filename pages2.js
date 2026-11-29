@@ -28,7 +28,7 @@ PAGES.quote = {
       const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(inq(e));
       return m ? `${+m[3]}/${+m[2]}/${m[1].slice(2)}${m[4] ? ' ' + m[4] : ''}` : '';
     };
-    const forText = e => e.proposalFor ? ' · 🎯 ' + e.proposalFor : '';
+    const forText = e => (e.tickets ? ' · 🎟️ כרטיסים' : '') + (e.proposalFor ? ' · 🎯 ' + e.proposalFor : '');
     const optLabel = e => `${e.name}${inqText(e) ? ' · פנייה ' + inqText(e) : ''}${forText(e)}`;
 
     el.innerHTML = `
@@ -67,6 +67,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   const lastEmail = ((d.quotes || []).find(q => q.emailTo) || {}).emailTo || '';
 
   box.innerHTML = `
+    ${d.tickets ? `<section class="card tix-banner"><b>🎟️ אירוע במכירת כרטיסים</b>${d.tickets.price ? ` <span class="small">· עלות כרטיס משוערת: <b>${esc(ticketPriceText(d.tickets.price))}</b></span>` : ''}</section>` : ''}
     ${sameDay.length ? `<section class="card" id="q-sameday" style="border-color:var(--warn)"><b>⚠️ יש עוד ${sameDay.length} אירועים באותו יום:</b>
       ${sameDay.map((o, i) => sameDayRow(o, i, e)).join('')}</section>`
       : e.date && d.sameDay ? `<section class="card" style="border-color:var(--ok)"><b>✅ התאריך פנוי</b> <span class="small muted">— אין אירועים נוספים ב${esc(fmtDate(e.date))}</span></section>` : ''}
