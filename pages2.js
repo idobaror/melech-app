@@ -28,7 +28,7 @@ PAGES.quote = {
       const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(inq(e));
       return m ? `${+m[3]}/${+m[2]}/${m[1].slice(2)}${m[4] ? ' ' + m[4] : ''}` : '';
     };
-    const forText = e => (e.tickets ? ' · 🎟️ כרטיסים' : '') + (e.proposalFor ? ' · 🎯 ' + e.proposalFor : '');
+    const forText = e => (e.tickets ? ' · 🎟️ כרטיסים' : '') + (e.proposalFor ? ' · 🎯 ' + e.proposalFor : '') + (e.quoteBy ? ' · 📄 ' + e.quoteBy : '');
     const optLabel = e => `${e.name}${inqText(e) ? ' · פנייה ' + inqText(e) : ''}${forText(e)}`;
 
     el.innerHTML = `
