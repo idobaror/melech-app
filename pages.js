@@ -416,12 +416,18 @@ PAGES.events = {
     if (all) events.forEach(e => (e.crewList || []).forEach(c => { people[c.id] = c.name; }));
     let person = r.q.get('p') || '';
     if (person && !people[person]) person = '';
+    // ריכוז לפי מי שהפיק את ההצעה
+    const authors = [...new Set(events.map(e => e.quoteBy).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
+    let by = r.q.get('by') || '';
+    if (by && !authors.includes(by)) by = '';
+    const setUrl = () => history.replaceState(null, '', `#/events?f=${f}${person ? '&p=' + encodeURIComponent(person) : ''}${by ? '&by=' + encodeURIComponent(by) : ''}`);
 
     el.innerHTML = `
       ${eventsViewSwitch('list')}
       ${can('event_create') && writeOn('MAIN') ? '<a class="btn block" href="#/new" style="margin-bottom:12px">+ פנייה חדשה</a>' : ''}
       <input id="ev-search" type="search" placeholder="🔍 חיפוש לפי שם, מיקום או סוג" style="margin-bottom:10px">
       ${Object.keys(people).length ? `<select id="ev-person" style="margin-bottom:10px"><option value="">👥 כל הצוות</option>${Object.keys(people).sort((a, b) => people[a].localeCompare(people[b], 'he')).map(id => `<option value="${esc(id)}" ${id === person ? 'selected' : ''}>${esc(people[id])}</option>`).join('')}</select>` : ''}
+      ${authors.length ? `<select id="ev-by" style="margin-bottom:10px"><option value="">📄 הצעות של: כולם</option>${authors.map(n => `<option value="${esc(n)}" ${n === by ? 'selected' : ''}>📄 הצעות של: ${esc(n)}</option>`).join('')}</select>` : ''}
       <div class="chips">${filters.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join('')}</div>
       <section class="card"><div id="ev-list" class="list"></div></section>`;
 
@@ -429,8 +435,9 @@ PAGES.events = {
     const draw = () => {
       $$('.chip', el).forEach(c => c.classList.toggle('on', c.dataset.f === f));
       const list = events.filter(e => {
-        if (q && !(`${e.name} ${e.location} ${e.eventType} ${e.status}`.toLowerCase().includes(q))) return false;
+        if (q && !(`${e.name} ${e.location} ${e.eventType} ${e.status} ${e.quoteBy || ''}`.toLowerCase().includes(q))) return false;
         if (person && !(e.crewList || []).some(c => c.id === person)) return false;
+        if (by && e.quoteBy !== by) return false;
         const active = all ? e.status && e.status !== 'נפל' : true;   // "האירועים שלי" כבר בלי נופלים
         switch (f) {
           case 'upcoming': return active && e.date && e.date >= today;
@@ -444,18 +451,21 @@ PAGES.events = {
       list.sort((a, b) => f === 'past' ? (b.date || '').localeCompare(a.date || '')
         : f === 'waiting' ? (b.inquiryAt || '').localeCompare(a.inquiryAt || '') || b.row - a.row   // הפנייה החדשה למעלה
         : (a.date || '9999').localeCompare(b.date || '9999'));
-      $('#ev-list', el).innerHTML = list.length
+      $('#ev-list', el).innerHTML = (by ? `<p class="small muted" style="margin:0 0 6px">📄 ${esc(by)} — ${list.length} אירועים</p>` : '') + (list.length
         ? list.slice(0, 200).map(e => all
             ? (person
               ? (c => eventItem(e, esc([c.role, e.location].filter(Boolean).join(' · ')), confirmBadge(c)))((e.crewList || []).find(c => c.id === person))
               : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), statusBadge(e.status) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
             : eventItem(e, esc([e.myRole, e.location].filter(Boolean).join(' · ')), confirmBadge(e))).join('')
-        : `<p class="empty">${all ? 'לא נמצאו אירועים' : 'אין אירועים שאתה משובץ אליהם'}</p>`;
+        : `<p class="empty">${all ? 'לא נמצאו אירועים' : 'אין אירועים שאתה משובץ אליהם'}</p>`);
     };
     if (!all) $('#ev-search', el).placeholder = '🔍 חיפוש באירועים שלי';
     const sel = $('#ev-person', el);
-    if (sel) sel.addEventListener('change', () => { person = sel.value; history.replaceState(null, '', `#/events?f=${f}${person ? '&p=' + encodeURIComponent(person) : ''}`); draw(); });
-    $$('.chip', el).forEach(c => c.addEventListener('click', () => { f = c.dataset.f; history.replaceState(null, '', `#/events?f=${f}${person ? '&p=' + encodeURIComponent(person) : ''}`); draw(); }));
+    if (sel) sel.addEventListener('change', () => { person = sel.value; setUrl(); draw(); });
+    const bySel = $('#ev-by', el);
+    // בחירת מפיק → כל האירועים שלו (גם עבר), אלא אם בחרו סינון אחר
+    if (bySel) bySel.addEventListener('change', () => { by = bySel.value; if (by && f === 'upcoming' && filters.some(x => x[0] === 'all')) f = 'all'; setUrl(); draw(); });
+    $$('.chip', el).forEach(c => c.addEventListener('click', () => { f = c.dataset.f; setUrl(); draw(); }));
     $('#ev-search', el).addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
     draw();
   }
