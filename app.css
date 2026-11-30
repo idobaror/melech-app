@@ -425,3 +425,4 @@ details.price-panel[open] > summary { margin-bottom: 8px; padding-bottom: 6px; b
 .tag-by { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #eaf6ea; color: #2c6b2c; vertical-align: middle; }
 .tag-tix { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #e3f1ff; color: #0b5cad; vertical-align: middle; }
 .tix-banner { border-color: #0b5cad; background: #eef6ff; padding: 10px 14px; }
+.tix-banner.tix-none { border-color: var(--line, #ddd); background: transparent; }

@@ -54,20 +54,30 @@ PAGES.quote = {
   }
 };
 
+// 🎟️ מכירת כרטיסים — תמיד מוצג במסך ההצעה: התוכן של M ("האם במכירת כרטיסים") ו-N ("עלות כרטיס משוערת") כמו שהוא
+function tixBanner(d) {
+  const t = d.ticketsForm;
+  if (!t) return `<section class="card tix-banner tix-none"><b>🎟️ מכירת כרטיסים:</b> <span class="muted">לא נמצאה פנייה בטופס לאירוע הזה</span></section>`;
+  return `<section class="card tix-banner${t.yes ? '' : ' tix-none'}">
+    <div><b>🎟️ האם במכירת כרטיסים:</b> ${t.answer ? `<b>${esc(t.answer)}</b>` : '<span class="muted">לא צוין</span>'}</div>
+    <div class="small">עלות כרטיס משוערת: ${t.price ? `<b>${esc(ticketPriceText(t.price))}</b>` : '<span class="muted">לא צוין</span>'}</div>
+  </section>`;
+}
+
 async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   const box = $('#q-form', el);
   if (!value) { box.innerHTML = ''; return; }
   const i = value.indexOf('|');
   const row = value.slice(0, i), key = value.slice(i + 1);
   box.innerHTML = '<div class="spinner dark"></div>';
-  const d = await api('event_get', { row, key });
+  const d = await api('event_get', { row, key, ticketsForm: true });
   if (!alive()) return;
   const e = d.event;
   const sameDay = d.sameDay || [];
   const lastEmail = ((d.quotes || []).find(q => q.emailTo) || {}).emailTo || '';
 
   box.innerHTML = `
-    ${d.tickets ? `<section class="card tix-banner"><b>🎟️ אירוע במכירת כרטיסים</b>${d.tickets.price ? ` <span class="small">· עלות כרטיס משוערת: <b>${esc(ticketPriceText(d.tickets.price))}</b></span>` : ''}</section>` : ''}
+    ${tixBanner(d)}
     ${sameDay.length ? `<section class="card" id="q-sameday" style="border-color:var(--warn)"><b>⚠️ יש עוד ${sameDay.length} אירועים באותו יום:</b>
       ${sameDay.map((o, i) => sameDayRow(o, i, e)).join('')}</section>`
       : e.date && d.sameDay ? `<section class="card" style="border-color:var(--ok)"><b>✅ התאריך פנוי</b> <span class="small muted">— אין אירועים נוספים ב${esc(fmtDate(e.date))}</span></section>` : ''}
