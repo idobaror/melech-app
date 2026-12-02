@@ -526,7 +526,6 @@ PAGES.event = {
 function eventActionsRow(e) {
   return `<div class="btn-row">
     ${e.phone ? `<a class="btn wa sm" href="${waLink(e.phone)}" target="_blank">וואטסאפ</a><a class="btn ghost sm" href="tel:${esc(e.phone)}">📞 חייג</a>` : ''}
-    ${e.location ? `<a class="btn ghost sm" href="${wazeLink(e.location)}" target="_blank">🚗 ניווט</a>` : ''}
     ${can('quotes') ? `<a class="btn secondary sm" href="#/quote?row=${e.row}&k=${encodeURIComponent(e.key)}">📄 הצעת מחיר</a>` : ''}
     ${can('protocol') ? `<a class="btn ghost sm" href="#/protocol?row=${e.row}&k=${encodeURIComponent(e.key)}">🔧 הקמה</a>` : ''}
   </div>`;
@@ -743,7 +742,7 @@ function eventFieldRows(e, cf) {
     ['שעת עלייה', esc(e.startTime || '')],
     ['כמות קהל', e.guestCount ? `<b>${esc(e.guestCount)}</b>` : '<span class="muted">לא צוין</span>'],
     ['כניסת קהל', v('startTime') && v('startTime') !== e.startTime ? esc(v('startTime')) : ''],
-    ['מיקום', e.location ? `${esc(e.location)} <a class="small" href="${wazeLink(address || e.location)}" target="_blank">ניווט</a>` : ''],
+    ['מיקום', esc(e.location || '')],
     ['כתובת מדויקת', address && address !== e.location ? esc(address) : ''],
     ['מוצר', esc(e.eventType || '')],
     ['מכירת כרטיסים', e.tickets ? `<span class="tag-tix">🎟️ כן</span>${e.tickets.price ? ` · עלות כרטיס משוערת: <b>${esc(ticketPriceText(e.tickets.price))}</b>` : ''}` : ''],
