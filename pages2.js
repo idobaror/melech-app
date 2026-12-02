@@ -177,7 +177,9 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   const autoSpecs = () => {
     if (specsTouched) return;
     const n = guests();
-    const want = [form.elements.amplification.value === 'באחריות הלקוח - לאשר מפרט' ? 'amp' : '',
+    // "מלך מארח" (כל סוג) — מפרט הגברה משלו
+    const ampSpec = String(form.elements.eventType.value || '').includes('מלך מארח') ? 'amp_host' : 'amp';
+    const want = [form.elements.amplification.value === 'באחריות הלקוח - לאשר מפרט' ? ampSpec : '',
       !isNaN(n) && n > 1500 ? 'light_l' : !isNaN(n) && n > 500 ? 'light_m' : 'light_s'];
     $$('[name=spec]', box).forEach(c => { c.checked = want.indexOf(c.value) >= 0; });
   };
