@@ -44,7 +44,6 @@ function eventDetailLines(e, cf) {
     `📅 ${fmtDate(e.date)}${e.startTime ? ' · עלייה ' + e.startTime : ''}`,
     e.location ? `📍 ${e.location}` : null,
     address && address !== e.location ? `🏠 כתובת מדויקת: ${address}` : null,
-    e.location || address ? `🚗 ניווט: ${wazeLink(address || e.location)}` : null,
     e.eventType ? `🎭 מוצר: ${e.eventType}` : null,
     v('celebrating') ? `🎉 מה חוגגים: ${v('celebrating')}` : null,
     v('startTime') && v('startTime') !== e.startTime ? `🕘 תחילת האירוע (כניסת קהל): ${v('startTime')}` : null,
@@ -72,7 +71,6 @@ function crewMessage(e, c, cf) {
     `שובצת לאירוע *${e.displayName || e.name}*`,
     c.role ? `🎤 תפקיד: ${c.role}` : null,
     c.note ? `💬 ${c.note}` : null,
-    // הקישור לאפליקציה לפני הניווט — ווטסאפ מציג תצוגה מקדימה של הקישור הראשון
     `${CONFIRM_ARRIVAL ? 'לאישור הגעה ולכל הפרטים' : 'לכל הפרטים'}: ${APP_URL}${eventHref(e)}`,
     '',
     ...eventDetailLines(e, cf)
