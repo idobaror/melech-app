@@ -157,6 +157,7 @@ input:disabled, select:disabled { background: #f4f2f7; color: var(--muted); }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eee; color: #555; white-space: nowrap; }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.closing { background: #e3f1ff; color: #0b5cad; }   /* "בסגירה" */
 .badge.bad { background: var(--bad-soft); color: var(--bad); }
 .badge.brand { background: var(--brand-soft); color: var(--brand); }
 

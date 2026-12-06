@@ -64,7 +64,7 @@ function daysFromToday(iso) {
 function statusBadge(status) {
   if (!status) return '<span class="badge warn">ממתין להצעה</span>';
   const s = status.trim();
-  const cls = s === 'נפל' ? 'bad' : (s === 'קרה' || s.includes('סגור')) ? 'ok' : '';
+  const cls = s === 'נפל' ? 'bad' : s === 'בסגירה' ? 'closing' : (s === 'קרה' || s.includes('סגור')) ? 'ok' : '';
   return `<span class="badge ${cls}">${esc(s)}</span>`;
 }
 function eventHref(e) {

@@ -748,7 +748,13 @@ function bindBilling(el, d) {
     ev.preventDefault();
     const payload = Object.fromEntries(new FormData(form).entries());
     busy(true, 'שומר…');
-    try { redraw(await api(action, Object.assign({ row: e.row, key: e.key }, payload))); toast(okMsg, 'ok'); S.cache.home = null; }
+    try {
+      const r = await api(action, Object.assign({ row: e.row, key: e.key }, payload));
+      S.cache.home = null;
+      // תשלום באירוע פתוח → השרת העביר אותו ל"בסגירה": טוענים מחדש כדי שהסטטוס יתעדכן במסך
+      if (r && r.statusChanged) { toast(`${okMsg} · האירוע עבר ל"${r.statusChanged}"`, 'ok'); S.cache.events = null; route(); }
+      else { redraw(r); toast(okMsg, 'ok'); }
+    }
     catch (err) { toast(err.message, 'bad'); } finally { busy(false); }
   });
   submit(forms.pay, 'billing_add_payment', 'התשלום נרשם ✅');
