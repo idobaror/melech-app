@@ -1124,6 +1124,70 @@ function bindFiles(el, d) {
   });
 }
 
+// ----- חוזי זמרים (דרך הטופס הקיים; AutoCrat מפיק) -----
+function contractsFold(d) {
+  if (!d.singerContracts) return '';
+  const list = d.singerContracts;
+  return fold('🎤 חוזי זמרים', `<div id="sc-list">${list.length ? list.map(c => `
+      <div class="crew-row"><div class="grow">${c.url ? `<a href="${esc(c.url)}" target="_blank"><b>${esc(c.singer)}</b></a>` : `<b>${esc(c.singer)}</b>`}
+        <div class="small muted">${esc(c.fee ? c.fee + ' ₪' : '')}${c.date ? ' · ' + esc(c.date) : ''}${c.ts ? ' · הופק ' + esc(c.ts.split(' ')[0]) : ''}${c.url ? '' : ' · ⏳ בהפקה'}</div></div>
+        ${c.url ? `<a class="btn sm wa" href="${waLink('', `חוזה להופעה — ${d.event.displayName || d.event.name}:\n${c.url}`)}" target="_blank" aria-label="שלח בוואטסאפ">📲</a>` : ''}</div>`).join('') : '<p class="empty">אין חוזים לאירוע הזה עדיין</p>'}</div>
+    <div id="sc-box"><button class="btn secondary block" type="button" id="sc-open">+ הפקת חוזה זמר</button></div>`,
+    list.length > 0, list.length ? `<span class="badge">${list.length}</span>` : '');
+}
+
+function bindContracts(el, d) {
+  const e = d.event, open = $('#sc-open', el);
+  if (!open) return;
+  const redraw = list => {
+    d.singerContracts = list;
+    $('#sc-list', el).closest('details').outerHTML = contractsFold(d);
+    bindContracts(el, d);
+    $('#sc-list', el).closest('details').open = true;
+  };
+  open.addEventListener('click', async () => {
+    busy(true, 'טוען זמרים…');
+    let o;
+    try { o = await api('singer_contract_options', { row: e.row, key: e.key }); } catch (err) { return toast(err.message, 'bad'); } finally { busy(false); }
+    const df = o.defaults;
+    $('#sc-box', el).innerHTML = `<form id="sc-form">
+      <label>זמר/ת</label><select name="pick">${optionsHtml(o.singers.map(s => s.name), '', '— בחר מהרשימה —')}<option value="__other">אחר…</option></select>
+      <input name="singer" placeholder="שם הזמר/ת" hidden maxlength="100">
+      <div class="grid2">
+        <div><label>ת"ז</label><input name="idNum" inputmode="numeric" dir="ltr" required></div>
+        <div><label>שכר מוסכם (₪)</label><input name="fee" inputmode="decimal" dir="ltr" required></div>
+        <div><label>תאריך ההופעה</label><input name="date" type="date" value="${esc(df.date)}" required></div>
+        <div><label>שעת ההופעה</label><input name="time" type="time" value="${esc(df.time)}"></div>
+      </div>
+      <label>מיקום האירוע</label><input name="location" maxlength="200" value="${esc(df.location)}">
+      <p class="small muted">שם האירוע בחוזה: <b>${esc(df.eventName)}</b></p>
+      <div class="btn-row"><button class="btn" type="submit">📝 הפק חוזה</button><button class="btn ghost" type="button" id="sc-cancel">ביטול</button></div>
+    </form>`;
+    const f = $('#sc-form', el);
+    f.pick.addEventListener('change', () => {
+      const other = f.pick.value === '__other';
+      f.singer.hidden = !other; f.singer.required = other;
+      const s = o.singers.find(x => x.name === f.pick.value);
+      f.singer.value = s ? s.name : '';
+      if (s) { f.idNum.value = s.idNum || ''; f.fee.value = s.fee || ''; }
+      if (other) f.singer.focus();
+    });
+    $('#sc-cancel', el).addEventListener('click', () => redraw(d.singerContracts));
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      if (!f.singer.value.trim()) return toast('בחר זמר/ת', 'bad');
+      if (!confirm(`להפיק חוזה ל${f.singer.value.trim()} — ${f.fee.value} ₪?`)) return;
+      busy(true, 'שולח להפקה…');
+      try {
+        const r = await api('singer_contract_create', { row: e.row, key: e.key, singer: f.singer.value, idNum: f.idNum.value, fee: f.fee.value, date: f.date.value, time: f.time.value, location: f.location.value });
+        redraw(r.contracts);
+        toast(r.sent ? 'נשלח להפקה ✅ החוזה יופיע כאן תוך דקה-שתיים' : 'סביבת בדיקה — לא נשלח בפועל', 'ok');
+        if (r.sent) setTimeout(async () => { try { if ($('#sc-list', el)) redraw(await api('singer_contracts_list', { row: e.row, key: e.key })); } catch (err) {} }, 60000);
+      } catch (err) { toast(err.message, 'bad'); } finally { busy(false); }
+    });
+  });
+}
+
 // ----- קטעים מקופלים -----
 function fold(title, body, open, extra) {
   return `<details class="card fold"${open ? ' open' : ''}><summary><h2>${title}</h2>${extra || ''}</summary>${body}</details>`;
@@ -1226,6 +1290,7 @@ function renderEvent(el, d, opts) {
     ${filesFold(d)}
     ${followUpFold(e)}
     ${quotesFold(d)}
+    ${contractsFold(d)}
     ${requestsFold(d, e)}
     ${sameDayFold(d, e)}
     ${notesFold(d.notes)}
@@ -1235,6 +1300,7 @@ function renderEvent(el, d, opts) {
   bindCrew(el, d);
   bindBilling(el, d);
   if ($('#files-list', el)) bindFiles(el, d);
+  bindContracts(el, d);
   bindFollowUp(el, e);
   bindSameDay(el, d, e);
   bindNotes(el, e);
