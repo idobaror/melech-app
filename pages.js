@@ -1130,7 +1130,9 @@ function contractsFold(d) {
   const list = d.singerContracts;
   return fold('🎤 חוזי זמרים', `<div id="sc-list">${list.length ? list.map(c => `
       <div class="crew-row"><div class="grow">${c.url ? `<a href="${esc(c.url)}" target="_blank"><b>${esc(c.singer)}</b></a>` : `<b>${esc(c.singer)}</b>`}
-        <div class="small muted">${esc(c.fee ? c.fee + ' ₪' : '')}${c.date ? ' · ' + esc(c.date) : ''}${c.ts ? ' · הופק ' + esc(c.ts.split(' ')[0]) : ''}${c.url ? '' : ' · ⏳ בהפקה'}</div></div>
+        <div class="small muted">${esc(c.fee ? c.fee + ' ₪' : '')}${c.date ? ' · ' + esc(c.date) : ''}${c.ts ? ' · הופק ' + esc(c.ts.split(' ')[0]) : ''}${c.url ? '' : ' · ⏳ בהפקה'}</div>
+        <div class="small">${c.signed ? `<span class="badge ok">✍️ נחתם ${esc(c.signed)}</span> <span class="muted">סומן ע"י ${esc(c.signedBy)}</span>` : '<span class="badge warn">⏳ ממתין לחתימה</span>'}</div></div>
+        <button class="btn sm ${c.signed ? 'ghost' : 'secondary'}" type="button" data-sc-sign="${esc(c.id)}" data-on="${c.signed ? '' : '1'}">${c.signed ? 'בטל' : '✍️ נחתם'}</button>
         ${c.url ? `<a class="btn sm wa" href="${waLink('', `חוזה להופעה — ${d.event.displayName || d.event.name}:\n${c.url}`)}" target="_blank" aria-label="שלח בוואטסאפ">📲</a>` : ''}</div>`).join('') : '<p class="empty">אין חוזים לאירוע הזה עדיין</p>'}</div>
     <div id="sc-box"><button class="btn secondary block" type="button" id="sc-open">+ הפקת חוזה זמר</button></div>`,
     list.length > 0, list.length ? `<span class="badge">${list.length}</span>` : '');
@@ -1145,6 +1147,18 @@ function bindContracts(el, d) {
     bindContracts(el, d);
     $('#sc-list', el).closest('details').open = true;
   };
+  $$('[data-sc-sign]', el).forEach(b => b.addEventListener('click', async () => {
+    const c = d.singerContracts.find(x => x.id === b.dataset.scSign), on = !!b.dataset.on;
+    if (!confirm(on ? `לסמן שהחוזה של ${c.singer} נחתם? ${c.singer} יצורף לשיבוצי האירוע.` : `לבטל את סימון החתימה של ${c.singer}? (השיבוץ נשאר)`)) return;
+    busy(true, 'שומר…');
+    try {
+      const r = await api('singer_contract_sign', { row: e.row, key: e.key, id: c.id, signed: on });
+      const a = r.assigned;
+      if (a && a.pin) alert(`✍️ נחתם. ${a.name} נוסף כאיש צוות חדש ושובץ לאירוע.\nקוד הכניסה שלו לאפליקציה: ${a.pin}\n(מוצג פעם אחת — שלח לו)`);
+      else toast(!on ? 'סימון החתימה בוטל' : a && a.error ? 'נחתם ✅ אבל לא שובץ: ' + a.error : a && a.already ? 'נחתם ✅ (כבר משובץ)' : 'נחתם ✅ ושובץ לאירוע', a && a.error ? 'bad' : 'ok');
+      route(true);
+    } catch (err) { toast(err.message, 'bad'); } finally { busy(false); }
+  }));
   open.addEventListener('click', async () => {
     busy(true, 'טוען זמרים…');
     let o;
