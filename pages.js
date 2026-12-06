@@ -430,6 +430,7 @@ PAGES.events = {
       <section class="card"><div id="ev-list" class="list"></div></section>`;
 
     const today = todayIso();
+    const canStatus = all && can('sales') && writeOn('MAIN');   // "סטטוס" הוא שדה של מכירות
     const draw = () => {
       $$('.chip', el).forEach(c => c.classList.toggle('on', c.dataset.f === f));
       const list = events.filter(e => {
@@ -453,11 +454,20 @@ PAGES.events = {
         ? list.slice(0, 200).map(e => all
             ? (person
               ? (c => eventItem(e, esc([c.role, e.location].filter(Boolean).join(' · ')), confirmBadge(c)))((e.crewList || []).find(c => c.id === person))
-              : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), statusBadge(e.status) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
+              : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), (canStatus ? statusBadge(e.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-st-row="${e.row}" class="st-edit badge`) : statusBadge(e.status)) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
             : eventItem(e, esc([e.myRole, e.location].filter(Boolean).join(' · ')), confirmBadge(e))).join('')
         : `<p class="empty">${all ? 'לא נמצאו אירועים' : 'אין אירועים שאתה משובץ אליהם'}</p>`);
     };
     if (!all) $('#ev-search', el).placeholder = '🔍 חיפוש באירועים שלי';
+    // שינוי סטטוס ישר מהרשימה: לחיצה על הסטטוס → שאלת וידוא → בחירת סטטוס חדש
+    $('#ev-list', el).addEventListener('click', ev => {
+      const b = ev.target.closest('.st-edit');
+      if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const e = events.find(x => String(x.row) === b.dataset.stRow);
+      if (e) changeStatusDialog(e, () => draw());
+    }, true);
+    $('#ev-list', el).addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('.st-edit')) { ev.preventDefault(); ev.target.click(); } });
     const sel = $('#ev-person', el);
     if (sel) sel.addEventListener('change', () => { person = sel.value; setUrl(); draw(); });
     const bySel = $('#ev-by', el);
@@ -468,6 +478,48 @@ PAGES.events = {
     draw();
   }
 };
+
+// חלון שינוי סטטוס: שלב 1 — וידוא ("בטוח?"), שלב 2 — בחירת הסטטוס החדש ושמירה
+async function changeStatusDialog(e, done) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'st-dlg';
+  document.body.appendChild(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener('cancel', ev => { ev.preventDefault(); close(); });
+  dlg.addEventListener('click', ev => { if (ev.target === dlg) close(); });   // לחיצה מחוץ לחלון
+  const title = `<b>${esc(e.name)}</b>${e.date ? ` <span class="muted small">· ${esc(fmtDate(e.date))}</span>` : ''}`;
+
+  dlg.innerHTML = `<div class="st-body">
+    <p style="margin:0 0 6px">${title}</p>
+    <p style="margin:0 0 14px">לשנות את הסטטוס? כרגע: ${statusBadge(e.status)}</p>
+    <div class="btn-row"><button class="btn" data-a="yes">כן, לשנות</button><button class="btn ghost" data-a="no">ביטול</button></div></div>`;
+  dlg.showModal();
+  $('[data-a=no]', dlg).onclick = close;
+  $('[data-a=yes]', dlg).onclick = async () => {
+    dlg.innerHTML = '<div class="st-body"><div class="spinner dark"></div></div>';
+    let opts;
+    try { opts = await eventOptions(); } catch (err) { toast(err.message, 'bad'); return close(); }
+    const list = (opts.statusOptions || []).filter(s => s && s !== e.status);
+    dlg.innerHTML = `<div class="st-body">
+      <p style="margin:0 0 10px">${title}<br><span class="small muted">בחר סטטוס חדש:</span></p>
+      <div class="st-opts">${list.map(s => `<button class="btn ghost" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <p class="small muted" style="margin:10px 0 0">בבחירת "סגור" — תאריך הסגירה יירשם כהיום.</p>
+      <button class="btn ghost block" data-a="no" style="margin-top:10px">ביטול</button></div>`;
+    $('[data-a=no]', dlg).onclick = close;
+    $$('[data-s]', dlg).forEach(b => b.onclick = async () => {
+      $$('button', dlg).forEach(x => { x.disabled = true; });
+      b.textContent = '⏳ שומר…';
+      try {
+        const r = await api('event_update', { row: e.row, key: e.key, fields: { status: b.dataset.s } });
+        e.status = (r && r.event && r.event.status) || b.dataset.s;
+        if (r && r.event && r.event.key) e.key = r.event.key;
+        toast(`הסטטוס עודכן ל"${e.status}" ✅`, 'ok');
+        close();
+        if (done) done();
+      } catch (err) { toast(err.message, 'bad'); close(); }
+    });
+  };
+}
 
 // =====================================================
 // פנייה חדשה

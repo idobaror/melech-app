@@ -422,6 +422,13 @@ details.price-panel[open] > summary { margin-bottom: 8px; padding-bottom: 6px; b
 #tpl-vars { margin: 4px 0 8px; }
 
 /* 🎟️ מכירת כרטיסים */
+/* שינוי סטטוס מהרשימה */
+.st-edit { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.st-edit::after { content: ' ✎'; font-size: 10px; }
+.st-dlg { border: none; border-radius: var(--radius, 14px); padding: 0; width: min(92vw, 380px); background: #fff; color: #1d1530; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.st-dlg::backdrop { background: rgba(20, 10, 35, .55); }
+.st-body { padding: 18px; }
+.st-opts { display: grid; gap: 8px; }
 .tag-by { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #eaf6ea; color: #2c6b2c; vertical-align: middle; }
 .tag-tix { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #e3f1ff; color: #0b5cad; vertical-align: middle; }
 .tix-banner { border-color: #0b5cad; background: #eef6ff; color: #1d1530; padding: 10px 14px; }
