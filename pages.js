@@ -1154,7 +1154,7 @@ function bindContracts(el, d) {
       <label>זמר/ת</label><select name="pick">${optionsHtml(o.singers.map(s => s.name), '', '— בחר מהרשימה —')}<option value="__other">אחר…</option></select>
       <input name="singer" placeholder="שם הזמר/ת" hidden maxlength="100">
       <div class="grid2">
-        <div><label>ת"ז</label><input name="idNum" inputmode="numeric" dir="ltr" required></div>
+        <div><label>ת"ז <span class="muted small">(לא חובה)</span></label><input name="idNum" inputmode="numeric" dir="ltr"></div>
         <div><label>שכר מוסכם (₪)</label><input name="fee" inputmode="decimal" dir="ltr" required></div>
         <div><label>תאריך ההופעה</label><input name="date" type="date" value="${esc(df.date)}" required></div>
         <div><label>שעת ההופעה</label><input name="time" type="time" value="${esc(df.time)}"></div>
