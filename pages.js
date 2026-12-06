@@ -515,7 +515,7 @@ async function changeStatusDialog(e, done) {
         if (r && r.event && r.event.key) e.key = r.event.key;
         toast(`הסטטוס עודכן ל"${e.status}" ✅`, 'ok');
         close();
-        if (done) done();
+        if (done) done(e);
       } catch (err) { toast(err.message, 'bad'); close(); }
     });
   };
@@ -830,7 +830,9 @@ function detailsCard(d, opts) {
   const canStaffFill = cf && cf.token && writeOn('CLIENT_FORM') && (can('event_edit') || can('sales'));
   const canEditAny = d.canEdit.length || canStaffFill;
   return `<section class="card ev-card" id="ev-card">
-    <div class="card-head"><h2>${esc(e.displayName || e.name)}</h2>${statusBadge(e.status)}</div>
+    <div class="card-head"><h2>${esc(e.displayName || e.name)}</h2>${d.canEdit.indexOf('status') >= 0 && writeOn('MAIN')
+      ? statusBadge(e.status).replace('<span class="badge', '<span role="button" tabindex="0" title="שינוי סטטוס" id="ev-status" class="st-edit badge')
+      : statusBadge(e.status)}</div>
     <dl class="kv kv-compact">${eventFieldRows(e, cf).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     ${cf && cf.error ? `<p class="small warn-text" style="margin:6px 0 0">${esc(cf.error)}</p>` : ''}
     ${missing.length ? `<p class="small muted" style="margin:8px 0 0">🕓 חסר מהלקוח: ${missing.map(f => esc(f.label)).join(' · ')}</p>` : cf && cf.fields ? '<p class="small" style="margin:8px 0 0">✅ הלקוח השלים את כל הפרטים</p>' : ''}
@@ -889,6 +891,14 @@ function bindDetails(el, d) {
   $('#ev-copy', el).addEventListener('click', async () => toast(await copyText(eventCopyText(e, cf)) ? 'הפרטים הועתקו 📋' : 'לא הצלחתי להעתיק', 'ok'));
   if ($('#ev-copy-link', el)) $('#ev-copy-link', el).addEventListener('click', async () =>
     toast(await copyText(clientFormLink(cf.token)) ? 'הקישור לטופס הלקוח הועתק 🔗' : 'לא הצלחתי להעתיק', 'ok'));
+  // שינוי סטטוס בלחיצה על התגית (וידוא → בחירה), כמו ברשימת האירועים
+  const st = $('#ev-status', el);
+  if (st) {
+    const openSt = () => changeStatusDialog({ row: e.row, key: e.key, name: e.displayName || e.name, date: e.date, status: e.status },
+      x => { S.cache.events = null; const href = eventHref(x); if (location.hash !== href) location.hash = href; else route(); });
+    st.addEventListener('click', openSt);
+    st.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSt(); } });
+  }
   const form = $('#ev-form', el), open = $('#ev-edit-open', el);
   if (!form || !open) return;
   open.addEventListener('click', () => { form.hidden = false; open.hidden = true; const x = form.querySelector('input:not([disabled]), select:not([disabled]), textarea'); if (x) x.focus(); });
