@@ -339,9 +339,10 @@ PAGES.home = {
 
     if (d.waitingForQuote) {
       const inqSub = e => esc([inquiryText(e.inquiryAt), e.location].filter(Boolean).join(' · '));
+      const hEdit = canSetHandler() && (d.handlerOptions || []).length > 0;
       h += listCard('⏳ ממתינים להצעת מחיר', d.waitingForQuote.map(e => can('quotes')
-        ? eventItem(e, inqSub(e), '<span class="badge brand">📄 להצעה</span>', `#/quote?row=${e.row}&k=${encodeURIComponent(e.key)}`)
-        : eventItem(e, inqSub(e))), 'אין פניות שממתינות להצעה 🎉', '', '', 4, canView('events_all') ? '#/events?f=waiting' : '#/quote');
+        ? eventItem(e, inqSub(e), handlerChip(e, hEdit) + ' <span class="badge brand">📄 להצעה</span>', `#/quote?row=${e.row}&k=${encodeURIComponent(e.key)}`)
+        : eventItem(e, inqSub(e), handlerChip(e, hEdit))), 'אין פניות שממתינות להצעה 🎉', c.waitingMine ? `<span class="badge brand">👤 ${c.waitingMine} שלך</span>` : '', 'waiting-card', 4, canView('events_all') ? '#/events?f=waiting' : '#/quote');
     }
     if (d.upcoming) {
       h += listCard('📅 אירועים קרובים', d.upcoming.map(e =>
@@ -367,6 +368,7 @@ PAGES.home = {
 
     el.innerHTML = h;
     bindResolve(el, route);
+    if (d.waitingForQuote) bindHandlerChips(el, row => d.waitingForQuote.find(x => String(x.row) === row), d.handlerOptions);
     // קישורי גלילה בתוך הדף (לא משנים את הכתובת)
     $$('[data-scroll]', el).forEach(a => a.addEventListener('click', ev => {
       ev.preventDefault();
@@ -418,7 +420,7 @@ PAGES.events = {
     const authors = [...new Set(events.map(e => e.quoteBy).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
     let by = r.q.get('by') || '';
     if (by && !authors.includes(by)) by = '';
-    const setUrl = () => history.replaceState(null, '', `#/events?f=${f}${person ? '&p=' + encodeURIComponent(person) : ''}${by ? '&by=' + encodeURIComponent(by) : ''}`);
+    const setUrl = () => history.replaceState(null, '', `#/events?f=${f}${person ? '&p=' + encodeURIComponent(person) : ''}${by ? '&by=' + encodeURIComponent(by) : ''}${hf ? '&h=' + encodeURIComponent(hf) : ''}`);
 
     el.innerHTML = `
       ${eventsViewSwitch('list')}
@@ -427,16 +429,28 @@ PAGES.events = {
       ${Object.keys(people).length ? `<select id="ev-person" style="margin-bottom:10px"><option value="">👥 כל הצוות</option>${Object.keys(people).sort((a, b) => people[a].localeCompare(people[b], 'he')).map(id => `<option value="${esc(id)}" ${id === person ? 'selected' : ''}>${esc(people[id])}</option>`).join('')}</select>` : ''}
       ${authors.length ? `<select id="ev-by" style="margin-bottom:10px"><option value="">📄 הצעות של: כולם</option>${authors.map(n => `<option value="${esc(n)}" ${n === by ? 'selected' : ''}>📄 הצעות של: ${esc(n)}</option>`).join('')}</select>` : ''}
       <div class="chips">${filters.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join('')}</div>
+      ${canView('sales') ? `<select id="ev-handler" style="margin-bottom:10px;display:none"><option value="">👤 כל המטפלים</option><option value="me">👤 שלי</option><option value="none">👤 לא משויכות</option></select>` : ''}
       <section class="card"><div id="ev-list" class="list"></div></section>`;
+    let hf = r.q.get('h') || '';
+    let hOpts = [];
+    const hEdit = all && canSetHandler();
+    if (hEdit) eventOptions().then(o => {
+      hOpts = o.handlerOptions || [];
+      const hs = $('#ev-handler', el);
+      if (hs) { hs.insertAdjacentHTML('beforeend', hOpts.filter(u => u.id !== S.user.id).map(u => `<option value="${esc(u.id)}">👤 ${esc(u.name)}</option>`).join('')); hs.value = hf; }
+    }).catch(() => {});
 
     const today = todayIso();
     const canStatus = all && can('sales') && writeOn('MAIN');   // "סטטוס" הוא שדה של מכירות
     const draw = () => {
       $$('.chip', el).forEach(c => c.classList.toggle('on', c.dataset.f === f));
+      const hSel = $('#ev-handler', el);
+      if (hSel) hSel.style.display = f === 'waiting' ? '' : 'none';
       const list = events.filter(e => {
         if (q && !(`${e.name} ${e.location} ${e.eventType} ${e.status} ${e.quoteBy || ''}`.toLowerCase().includes(q))) return false;
         if (person && !(e.crewList || []).some(c => c.id === person)) return false;
         if (by && e.quoteBy !== by) return false;
+        if (f === 'waiting' && hf && (hf === 'none' ? e.handlerId : hf === 'me' ? e.handlerId !== S.user.id : e.handlerId !== hf)) return false;
         const active = all ? e.status && e.status !== 'נפל' : true;   // "האירועים שלי" כבר בלי נופלים
         switch (f) {
           case 'upcoming': return active && e.date && e.date >= today;
@@ -454,20 +468,29 @@ PAGES.events = {
         ? list.slice(0, 200).map(e => all
             ? (person
               ? (c => eventItem(e, esc([c.role, e.location].filter(Boolean).join(' · ')), confirmBadge(c)))((e.crewList || []).find(c => c.id === person))
-              : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), (canStatus ? statusBadge(e.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-st-row="${e.row}" class="st-edit badge`) : statusBadge(e.status)) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
+              : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), (!e.status || e.handler ? handlerChip(e, hEdit) + ' ' : '') + (canStatus ? statusBadge(e.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-st-row="${e.row}" class="st-edit badge`) : statusBadge(e.status)) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
             : eventItem(e, esc([e.myRole, e.location].filter(Boolean).join(' · ')), confirmBadge(e))).join('')
         : `<p class="empty">${all ? 'לא נמצאו אירועים' : 'אין אירועים שאתה משובץ אליהם'}</p>`);
     };
     if (!all) $('#ev-search', el).placeholder = '🔍 חיפוש באירועים שלי';
     // שינוי סטטוס ישר מהרשימה: לחיצה על הסטטוס → שאלת וידוא → בחירת סטטוס חדש
     $('#ev-list', el).addEventListener('click', ev => {
+      const hb = ev.target.closest('.h-edit');
+      if (hb) {
+        ev.preventDefault(); ev.stopPropagation();
+        const e = events.find(x => String(x.row) === hb.dataset.hRow);
+        if (e) handlerDialog(e, hOpts, () => draw());
+        return;
+      }
       const b = ev.target.closest('.st-edit');
       if (!b) return;
       ev.preventDefault(); ev.stopPropagation();
       const e = events.find(x => String(x.row) === b.dataset.stRow);
       if (e) changeStatusDialog(e, () => draw());
     }, true);
-    $('#ev-list', el).addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('.st-edit')) { ev.preventDefault(); ev.target.click(); } });
+    $('#ev-list', el).addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('.st-edit, .h-edit')) { ev.preventDefault(); ev.target.click(); } });
+    const hSel = $('#ev-handler', el);
+    if (hSel) hSel.addEventListener('change', () => { hf = hSel.value; setUrl(); draw(); });
     const sel = $('#ev-person', el);
     if (sel) sel.addEventListener('change', () => { person = sel.value; setUrl(); draw(); });
     const bySel = $('#ev-by', el);
@@ -519,6 +542,55 @@ async function changeStatusDialog(e, done) {
       } catch (err) { toast(err.message, 'bad'); close(); }
     });
   };
+}
+
+// =====================================================
+// 👤 מי מטפל בפנייה (עידו / יובל...) — לחיצה על התגית → בחירה
+// =====================================================
+const canSetHandler = () => can('sales') || can('quotes');
+function handlerChipInner(e) { return e.handler ? '👤 ' + esc(e.handler) : '👤 לשייך'; }
+function handlerChip(e, editable) {
+  if (editable) return `<span role="button" tabindex="0" class="badge h-edit${e.handler ? ' brand' : ''}" data-h-row="${e.row}" title="מי מטפל/ת בפנייה">${handlerChipInner(e)}</span>`;
+  return e.handler ? `<span class="badge brand">${handlerChipInner(e)}</span>` : '';
+}
+function handlerDialog(e, options, done) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'st-dlg';
+  document.body.appendChild(dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener('cancel', ev => { ev.preventDefault(); close(); });
+  dlg.addEventListener('click', ev => { if (ev.target === dlg) close(); });
+  dlg.innerHTML = `<div class="st-body">
+    <p style="margin:0 0 10px"><b>${esc(e.name)}</b>${e.date ? ` <span class="muted small">· ${esc(fmtDate(e.date))}</span>` : ''}<br><span class="small muted">מי מטפל/ת בפנייה?</span></p>
+    <div class="st-opts">${(options || []).map(u => `<button class="btn ${u.id === e.handlerId ? '' : 'ghost'}" data-u="${esc(u.id)}">${u.id === e.handlerId ? '✓ ' : ''}${esc(u.name)}</button>`).join('')}
+      ${e.handlerId ? '<button class="btn ghost" data-u="">✖ בלי שיוך</button>' : ''}</div>
+    <button class="btn ghost block" data-a="no" style="margin-top:10px">ביטול</button></div>`;
+  dlg.showModal();
+  $('[data-a=no]', dlg).onclick = close;
+  $$('[data-u]', dlg).forEach(b => b.onclick = async () => {
+    if (b.dataset.u === (e.handlerId || '')) return close();
+    $$('button', dlg).forEach(x => { x.disabled = true; });
+    b.textContent = '⏳ שומר…';
+    try {
+      const r = await api('handler_set', { row: e.row, key: e.key, userId: b.dataset.u });
+      e.handler = r.handler ? r.handler.name : ''; e.handlerId = r.handler ? r.handler.id : '';
+      toast(e.handler ? `שויך ל${e.handler} ✅` : 'השיוך הוסר', 'ok');
+      close();
+      if (done) done(e);
+    } catch (err) { toast(err.message, 'bad'); close(); }
+  });
+}
+// מחבר את תגיות ה"מטפל" בתוך container. find(row) → האירוע; options → רשימת המטפלים
+function bindHandlerChips(container, find, options) {
+  $$('.h-edit', container).forEach(b => {
+    const open = ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const e = find(b.dataset.hRow);
+      if (e) handlerDialog(e, typeof options === 'function' ? options() : options, x => { b.innerHTML = handlerChipInner(x); b.classList.toggle('brand', !!x.handler); });
+    };
+    b.addEventListener('click', open);
+    b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); });
+  });
 }
 
 // =====================================================
@@ -838,7 +910,7 @@ function detailsCard(d, opts) {
   return `<section class="card ev-card" id="ev-card">
     <div class="card-head"><h2>${esc(e.displayName || e.name)}</h2>${d.canEdit.indexOf('status') >= 0 && writeOn('MAIN')
       ? statusBadge(e.status).replace('<span class="badge', '<span role="button" tabindex="0" title="שינוי סטטוס" id="ev-status" class="st-edit badge')
-      : statusBadge(e.status)}</div>
+      : statusBadge(e.status)}${'handler' in d ? ' ' + handlerChip(Object.assign({}, e, { handler: d.handler ? d.handler.name : '', handlerId: d.handler ? d.handler.id : '' }), !!(d.handlerOptions && d.handlerOptions.length)) : ''}</div>
     <dl class="kv kv-compact">${eventFieldRows(e, cf).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     ${cf && cf.error ? `<p class="small warn-text" style="margin:6px 0 0">${esc(cf.error)}</p>` : ''}
     ${missing.length ? `<p class="small muted" style="margin:8px 0 0">🕓 חסר מהלקוח: ${missing.map(f => esc(f.label)).join(' · ')}</p>` : cf && cf.fields ? '<p class="small" style="margin:8px 0 0">✅ הלקוח השלים את כל הפרטים</p>' : ''}
@@ -1254,11 +1326,26 @@ function sameDayRow(o, i, e) {
         ${o.phone ? `<a class="chip-btn wa" href="${waLink(o.phone)}" target="_blank">💬 וואטסאפ</a><button class="chip-btn" type="button" data-copy-phone="${esc(o.phone)}">📋 העתק מספר</button>` : ''}
         ${o.location && e.location ? `<button class="chip-btn" type="button" data-travel="${i}">🚗 זמן נסיעה</button>` : ''}
       </div></div>
-    ${statusBadge(o.status)}</div>`;
+    ${can('sales') && writeOn('MAIN') ? statusBadge(o.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-sd-row="${o.row}" class="st-edit badge`) : statusBadge(o.status)}</div>`;
 }
 
 function bindSameDay(el, d, e) {
   bindTravel(el, d, e);
+  // שינוי סטטוס של אירוע אחר באותו יום — ישר מהבלון, בלי להיכנס אליו
+  $$('[data-sd-row]', el).forEach(b => {
+    const open = ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const o = (d.sameDay || []).find(x => String(x.row) === b.dataset.sdRow);
+      if (o) changeStatusDialog(o, x => {
+        const nb = document.createElement('span');
+        nb.innerHTML = statusBadge(x.status);
+        b.className = 'st-edit ' + nb.firstChild.className;
+        b.textContent = nb.firstChild.textContent;
+      });
+    };
+    b.addEventListener('click', open);
+    b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); });
+  });
   $$('[data-copy-phone]', el).forEach(b => b.addEventListener('click', async () =>
     toast(await copyText(b.dataset.copyPhone) ? 'המספר הועתק 📋' : 'לא הצלחתי להעתיק', 'ok')));
 }
@@ -1267,6 +1354,20 @@ function sameDayFold(d, e) {
   if (!d.sameDay) return '';
   if (!d.sameDay.length) return e.date ? `<section class="card"><b>✅ התאריך פנוי</b> <span class="small muted">— אין אירועים נוספים באותו יום</span></section>` : '';
   return fold('🗓️ עוד באותו יום', d.sameDay.map((o, i) => sameDayRow(o, i, e)).join(''), false, `<span class="badge warn">${d.sameDay.length}</span>`);
+}
+
+// 👤 כרטיס לקוח — פניות ואירועים קודמים מאותו מספר טלפון (בכל קידומת), עם ההצעות שקיבל
+function clientCardFold(d) {
+  const cc = d.clientCard;
+  if (!cc) return '';
+  if (!cc.events.length) return `<section class="card"><b>👤 לקוח חדש</b> <span class="small muted">— אין פניות קודמות מהמספר הזה</span></section>`;
+  const rows = cc.events.map(o => `<div class="crew-row" style="align-items:flex-start">
+    <div class="grow"><a href="${eventHref(o)}"><b>${esc(o.name)}</b></a>
+      <div class="small muted">${esc([o.date ? fmtDate(o.date) : 'בלי תאריך', o.eventType, o.location, o.price ? ticketPriceText(o.price) : ''].filter(Boolean).join(' · '))}</div>
+      ${o.quotes && o.quotes.length ? `<div class="chips-row" style="margin-top:6px">${o.quotes.map(q => `<a class="chip-btn" href="${esc(q.pdfUrl)}" target="_blank" title="${esc(q.by || '')}">📄 הצעה ${esc(String(q.created).split(' ')[0])}${q.signed ? ' ✍️' : ''}</a>`).join('')}</div>` : ''}
+    </div>${statusBadge(o.status)}</div>`).join('');
+  return fold('👤 כרטיס לקוח', `<p class="small muted" style="margin-top:0">פניות קודמות מהמספר <bdi dir="ltr">${esc(cc.phone)}</bdi></p>${rows}${cc.more ? `<p class="small muted">ועוד ${cc.more} ישנות יותר</p>` : ''}`,
+    false, `<span class="badge warn">${cc.events.length}${cc.more ? '+' : ''} קודמות</span>`);
 }
 
 function requestsFold(d, e) {
@@ -1299,6 +1400,7 @@ function renderEvent(el, d, opts) {
   el.innerHTML = `
     ${myConfirmSection(d)}
     ${detailsCard(d, opts)}
+    ${clientCardFold(d)}
     ${crewCard(d, opts)}
     ${billingSection(d)}
     ${filesFold(d)}
@@ -1311,6 +1413,10 @@ function renderEvent(el, d, opts) {
     ${historyFold(d)}`;
   bindMyConfirm(el, e);
   bindDetails(el, d);
+  if (d.handlerOptions) {
+    Object.assign(d.event, { handler: d.handler ? d.handler.name : '', handlerId: d.handler ? d.handler.id : '' });   // הדיאלוג מעדכן את האובייקט הזה
+    bindHandlerChips($('#ev-card', el), () => d.event, d.handlerOptions);
+  }
   bindCrew(el, d);
   bindBilling(el, d);
   if ($('#files-list', el)) bindFiles(el, d);
