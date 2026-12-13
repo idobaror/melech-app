@@ -1458,10 +1458,12 @@ PAGES.calendar = {
         const list = byDay[ds] || [];
         const waiting = list.some(e => !e.status);
         const others = d.blockedByDay && d.blockedByDay[ds] ? d.blockedByDay[ds].length : 0;
-        cells += `<button class="cal-cell ${ds === today ? 'today' : ''} ${list.length ? 'has' : ''} ${blocked.has(ds) ? 'blocked' : ''} ${ds < today ? 'past' : ''}" data-day="${ds}">
+        const flight = d.flightDays && d.flightDays[ds];
+        cells += `<button class="cal-cell ${ds === today ? 'today' : ''} ${list.length ? 'has' : ''} ${blocked.has(ds) ? 'blocked' : ''} ${flight ? 'flight' : ''} ${ds < today ? 'past' : ''}" data-day="${ds}">
           <span class="num">${day}</span>
           ${list.length ? `<span class="cal-count ${waiting ? 'waiting' : list.every(e => isOpenStatus(e.status)) ? 'open' : ''}">${list.length}</span>` : ''}
           ${others ? `<span class="cal-off" title="לא זמינים">🚫${others}</span>` : ''}
+          ${flight ? '<span class="cal-flight" title="תיתכן טיסה!">✈️ טיסה?</span>' : ''}
         </button>`;
       }
       return cells;
@@ -1486,10 +1488,12 @@ PAGES.calendar = {
       $$('.cal-cell[data-day]', el).forEach(c => c.classList.toggle('sel', !blockMode && c.dataset.day === selected));
       const list = byDay[selected] || [];
       const off = d.blockedByDay && d.blockedByDay[selected];
+      const flight = d.flightDays && d.flightDays[selected];
       $('#cal-day', el).innerHTML = blockMode ? '' : listCard(`🗓️ ${fmtDate(selected)}`, list.map(e =>
         eventItem(e, esc([e.startTime, e.location].filter(Boolean).join(' · ')),
           e.myRole ? `<span class="badge brand">${esc(e.myRole)}</span>` : statusBadge(e.status))),
         'אין אירועים ביום הזה') +
+        (flight ? `<section class="card cal-flight-card"><h3>✈️ תיתכן טיסה!</h3><p class="small" style="margin:0">יום לפני / אחרי אירוע באילת או בחו"ל: ${flight.map(esc).join(' · ')}</p></section>` : '') +
         (off ? `<section class="card"><h3>🚫 לא זמינים ביום הזה</h3><p class="small" style="margin:0">${off.map(esc).join(' · ')}</p></section>` : '') +
         (blocked.has(selected) ? '<p class="small" style="color:var(--bad)">סימנת שאתה לא זמין ביום הזה</p>' : '');
     };

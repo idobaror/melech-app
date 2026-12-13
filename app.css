@@ -272,6 +272,10 @@ details > summary { cursor: pointer; list-style-position: inside; }
 .cal-cell.blocked .num { color: var(--bad); text-decoration: line-through; }
 .cal-cell.past { opacity: .55; }
 .cal-off { font-size: 9px; line-height: 1; color: var(--bad); }
+.cal-flight { font-size: 8px; line-height: 1; color: #8a8594; background: #ebe9ef; border-radius: 4px; padding: 1px 2px; white-space: nowrap; }
+.cal-cell.sel .cal-flight { background: rgba(255,255,255,.85); }
+.cal-flight-card { background: #f1f0f4; border: 1px dashed #b9b4c2; }
+.cal-flight-card h3 { color: #6f6a7a; }
 .block-mode { border: 2px dashed var(--bad); }
 
 /* עורך צ'קליסט */
@@ -435,3 +439,5 @@ details.price-panel[open] > summary { margin-bottom: 8px; padding-bottom: 6px; b
 .tix-banner { border-color: #0b5cad; background: #eef6ff; color: #1d1530; padding: 10px 14px; }
 .tix-banner.tix-none { border-color: #c9c2d6; background: #ffffff; }
 .tix-banner .muted { color: #6e6680; }
+.cal-cell.flight:not(.sel) { background: #e4e2e9; }
+.card.cal-flight-card { background: #ecebf0; }
