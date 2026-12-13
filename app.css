@@ -362,7 +362,7 @@ body::before {
 .chip-btn.brand { background: var(--night, #1a1030); border-color: transparent; color: #fff; }
 .crew-add { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; margin-top: 8px; }
 .inline-edit { display: flex; gap: 6px; align-items: center; }
-.inline-edit input { padding: 6px 8px; }
+.inline-edit input, .inline-edit select { padding: 6px 8px; }
 details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary h2 { margin: 0; border-bottom: 0; padding-bottom: 0; flex: 1; }

@@ -713,13 +713,19 @@ function billingSection(d) {
   const edit = can('billing');
   const today = new Date().toISOString().slice(0, 10);
   const pct = b.total ? Math.min(100, Math.round(100 * b.paid / b.total)) : 0;
+  // סטטוס גבייה (עמודה K) — מרשימה. "הושלם" מוציא את האירוע מ"לגבייה". ערך ישן שלא ברשימה נשמר כאפשרות
+  const officeStatusOptions = cur => {
+    const list = ['', 'ממתין לתשלום', 'שולם חלקית', 'הושלם'];
+    if (cur && list.indexOf(cur) < 0) list.push(cur);
+    return list.map(v => `<option value="${esc(v)}" ${v === (cur || '') ? 'selected' : ''}>${v ? esc(v) : '—'}</option>`).join('');
+  };
   const state = b.total == null ? '<span class="badge warn">לא הוזן סכום</span>'
     : b.balance <= 0 ? '<span class="badge ok">שולם במלואו</span>'
     : `<span class="badge bad">יתרה ${money(b.balance)}</span>`;
   return `<section class="card" id="bill-card"><div class="card-head"><h2>💰 גבייה</h2>${state}</div>
     <dl class="kv kv-compact">
       ${'officeStatus' in d.event ? `<dt>סטטוס גבייה</dt><dd>${d.canEdit.indexOf('officeStatus') >= 0
-        ? `<span class="inline-edit"><input id="bill-office" value="${esc(d.event.officeStatus || '')}" placeholder="למשל: הושלם"><button class="btn sm" type="button" id="bill-office-save">שמור</button></span>`
+        ? `<span class="inline-edit"><select id="bill-office">${officeStatusOptions(d.event.officeStatus)}</select><button class="btn sm" type="button" id="bill-office-save">שמור</button></span>`
         : esc(d.event.officeStatus || '—')}</dd>` : ''}
       ${d.event.price ? `<dt>סכום בהצעה</dt><dd>${esc(d.event.price)}</dd>` : ''}
       ${d.event.invoiceDetails ? `<dt>פרטים לחשבונית</dt><dd>${esc(d.event.invoiceDetails)}</dd>` : ''}
