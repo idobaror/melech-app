@@ -109,12 +109,33 @@ const READ_ACTIONS = new Set(['me', 'home', 'my_events', 'calendar', 'event_get'
   'notes_list', 'req_list', 'req_get', 'summary_get', 'protocol_get', 'protocol_list', 'checklist_get', 'checklists_list',
   'products_list', 'users_list']);
 const SWR = {};            // מפתח → { v, t }
+// המסכים העיקריים נשמרים גם בטלפון — בפתיחת האפליקציה הם מוצגים מיד (ומתרעננים ברקע), בלי לחכות לשרת
+const SWR_KEEP = new Set(['me', 'home', 'my_events', 'calendar', 'events_list']);
+const swrStoreKey = () => S.user ? 'mk_swr_' + S.user.id + '_' + String(CFG.API_URL).slice(-10) : null;   // לפי משתמש וסביבה (ייצור / בדיקה)
+function swrLoad() {
+  const k = swrStoreKey();
+  if (!k) return;
+  try { const saved = JSON.parse(localStorage.getItem(k) || '{}'); for (const key in saved) if (!SWR[key]) SWR[key] = { v: saved[key], t: 0 }; } catch (e) {}
+}
+let swrSaveTimer = null;
+function swrSave() {
+  clearTimeout(swrSaveTimer);
+  swrSaveTimer = setTimeout(() => {
+    const k = swrStoreKey();
+    if (!k) return;
+    const out = {};
+    for (const key in SWR) if (SWR_KEEP.has(key.split(':')[0])) out[key] = SWR[key].v;
+    try { const j = JSON.stringify(out); if (j.length < 1500000) localStorage.setItem(k, j); else localStorage.removeItem(k); } catch (e) {}
+  }, 500);
+}
+function swrForget() { const k = swrStoreKey(); if (k) try { localStorage.removeItem(k); } catch (e) {} }
 let rendering = false;     // רק קריאות שנעשות בזמן ציור מסך משתמשות בזיכרון
 let viewDirty = false;     // המשתמש התחיל להקליד — לא מרעננים לו את המסך מתחת לידיים
 
 async function api(action, payload, extra) {
   if (!READ_ACTIONS.has(action)) {
     for (const k in SWR) delete SWR[k];
+    swrForget();
     S.cache.events = null;   // רשימות בחירה (opts) נשארות — משתנות רק בהגדרות, ושם מנקים אותן
     return apiNet(action, payload, extra);
   }
@@ -126,6 +147,7 @@ async function api(action, payload, extra) {
       apiNet(action, payload, extra).then(v => {
         const changed = JSON.stringify(v) !== JSON.stringify(hit.v);
         SWR[key] = { v, t: Date.now() };
+        if (SWR_KEEP.has(action)) swrSave();
         if (changed && seq === renderSeq && !viewDirty && !$('#view').contains(document.activeElement)) route(true);
       }).catch(() => {});
     }
@@ -133,6 +155,7 @@ async function api(action, payload, extra) {
   }
   const v = await apiNet(action, payload, extra);
   SWR[key] = { v, t: Date.now() };
+  if (SWR_KEEP.has(action)) swrSave();
   return JSON.parse(JSON.stringify(v));
 }
 
@@ -261,6 +284,8 @@ function sessionExpired() {
 }
 
 function logout() {
+  swrForget();
+  for (const k in SWR) delete SWR[k];
   S.session = null; S.user = null; S.cache = {};
   store('mk_session', null); store('mk_user', null); store('mk_last_user', null);
   showLogin();
@@ -359,6 +384,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   S.session = load('mk_session');
   S.user = load('mk_user');
   if (!S.session || !S.user || !S.user.perms) { showLogin(); return; }
+  swrLoad();   // המסך האחרון שנשמר בטלפון — מוצג מיד
   startApp(); // מציגים מיד, ומרעננים הרשאות מהשרת ברקע
   try {
     const u = await api('me');
