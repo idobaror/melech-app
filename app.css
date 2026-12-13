@@ -447,3 +447,11 @@ details.req-done > summary { cursor: pointer; font-size: 13px; color: var(--mute
 details.req-done > summary::-webkit-details-marker { display: none; }
 details.req-done > summary::after { content: " ‹"; display: inline-block; transform: rotate(-90deg); transition: transform .2s; }
 details.req-done[open] > summary::after { transform: rotate(90deg); }
+
+details.ev-grp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 10px 4px; border-bottom: 1px solid rgba(0,0,0,.06); }
+details.ev-grp > summary::-webkit-details-marker { display: none; }
+details.ev-grp > summary::after { content: "‹"; margin-inline-start: auto; transform: rotate(-90deg); color: var(--muted); transition: transform .2s; }
+details.ev-grp[open] > summary::after { transform: rotate(90deg); }
+details.ev-year > summary { font-size: 17px; }
+details.ev-month { margin-inline-start: 12px; }
+details.ev-month > summary { font-size: 15px; font-weight: 600; }

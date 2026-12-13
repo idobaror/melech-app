@@ -406,15 +406,16 @@ PAGES.events = {
     if (!r.q.toString() && eventsViewPref() === 'calendar') { location.replace('#/calendar'); return; }
     eventsViewPref('list');
     const all = canView('events_all');
-    const events = all ? await api('events_list') : await api('my_events', { includePast: true });
+    const events = all ? await api('events_list', { standby: 1 }) : await api('my_events', { includePast: true });
     if (!alive()) return;
-    if (all) S.cache.events = { v: events, t: Date.now() };
+    if (all) S.cache.events = { v: events.filter(e => !e.standby), t: Date.now() };   // שאר המסכים — בלי S.B.
 
     const filters = [['upcoming', 'קרובים']];
     if (all) filters.push(['nocrew', 'בלי צוות']);
     if (canView('sales')) filters.push(['waiting', 'ממתינים להצעה']);
     if (canView('billing')) filters.push(['unpaid', 'לגבייה']);
     filters.push(['past', 'עבר']);
+    if (all) filters.push(['happened', 'קרו'], ['dropped', 'נפלו'], ['sb', 'S.B.']);
     if (all) filters.push(['all', 'הכול']);
     let f = r.q.get('f') || 'upcoming';
     if (!filters.some(x => x[0] === f)) f = 'upcoming';
@@ -450,6 +451,27 @@ PAGES.events = {
 
     const today = todayIso();
     const canStatus = all && can('sales') && writeOn('MAIN');   // "סטטוס" הוא שדה של מכירות
+    const itemHtml = e => all
+      ? (person
+        ? (c => eventItem(e, esc([c.role, e.location].filter(Boolean).join(' · ')), confirmBadge(c)))((e.crewList || []).find(c => c.id === person))
+        : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), (!e.status || e.handler ? handlerChip(e, hEdit) + ' ' : '') + (canStatus ? statusBadge(e.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-st-row="${e.row}" class="st-edit badge`) : statusBadge(e.status)) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
+      : eventItem(e, esc([e.myRole, e.location].filter(Boolean).join(' · ')), confirmBadge(e));
+    // קרו / נפלו: מקובץ לפי שנה ← חודש (מהחדש לישן). פתוח/סגור נשמר בין ציורים
+    const openGroups = new Set();
+    const grouped = list => {
+      const years = {};
+      list.forEach(e => { const y = e.date ? e.date.slice(0, 4) : 'ללא תאריך', m = e.date ? e.date.slice(0, 7) : ''; ((years[y] = years[y] || {})[m] = years[y][m] || []).push(e); });
+      const open = id => (q || openGroups.has(id)) ? ' open' : '';
+      return Object.keys(years).sort((a, b) => b.localeCompare(a)).map(y => {
+        const months = years[y];
+        const n = Object.values(months).reduce((s, l) => s + l.length, 0);
+        const inner = Object.keys(months).sort((a, b) => b.localeCompare(a)).map(m => {
+          const label = m ? MONTHS[+m.slice(5) - 1] : 'ללא תאריך';
+          return `<details class="ev-grp ev-month" data-g="${m || y + '-'}"${open(m || y + '-')}><summary>${esc(label)} <span class="badge">${months[m].length}</span></summary><div class="list">${months[m].map(itemHtml).join('')}</div></details>`;
+        }).join('');
+        return `<details class="ev-grp ev-year" data-g="${y}"${open(y)}><summary>${esc(y)} <span class="badge">${n}</span></summary>${inner}</details>`;
+      }).join('');
+    };
     const draw = () => {
       $$('.chip', el).forEach(c => c.classList.toggle('on', c.dataset.f === f));
       const hSel = $('#ev-handler', el);
@@ -459,8 +481,12 @@ PAGES.events = {
         if (person && !(e.crewList || []).some(c => c.id === person)) return false;
         if (by && e.quoteBy !== by) return false;
         if (f === 'waiting' && hf && (hf === 'none' ? e.handlerId : hf === 'me' ? e.handlerId !== S.user.id : e.handlerId !== hf)) return false;
+        if (f === 'sb') return !!e.standby;
+        if (e.standby) return false;   // S.B. — רק בסינון שלו
         const active = all ? e.status && e.status !== 'נפל' : true;   // "האירועים שלי" כבר בלי נופלים
         switch (f) {
+          case 'happened': return e.status === 'קרה' || (e.date && e.date < today && ['סגור', 'בסגירה'].includes(e.status));
+          case 'dropped': return e.status === 'נפל';
           case 'upcoming': return active && e.date && e.date >= today;
           case 'nocrew': return active && e.date && e.date >= today && !e.crew;
           case 'waiting': return !e.status;
@@ -472,12 +498,11 @@ PAGES.events = {
       list.sort((a, b) => f === 'past' ? (b.date || '').localeCompare(a.date || '')
         : f === 'waiting' ? (b.inquiryAt || '').localeCompare(a.inquiryAt || '') || b.row - a.row   // הפנייה החדשה למעלה
         : (a.date || '9999').localeCompare(b.date || '9999'));
-      $('#ev-list', el).innerHTML = (by ? `<p class="small muted" style="margin:0 0 6px">📄 ${esc(by)} — ${list.length} אירועים</p>` : '') + (list.length
-        ? list.slice(0, 200).map(e => all
-            ? (person
-              ? (c => eventItem(e, esc([c.role, e.location].filter(Boolean).join(' · ')), confirmBadge(c)))((e.crewList || []).find(c => c.id === person))
-              : eventItem(e, esc([f === 'waiting' || !e.status ? inquiryText(e.inquiryAt) : '', e.eventType, e.location].filter(Boolean).join(' · ')), (!e.status || e.handler ? handlerChip(e, hEdit) + ' ' : '') + (canStatus ? statusBadge(e.status).replace('<span class="badge', `<span role="button" tabindex="0" title="שינוי סטטוס" data-st-row="${e.row}" class="st-edit badge`) : statusBadge(e.status)) + (e.crew ? ` <span class="badge">👥 ${e.crew}</span>` : '')))
-            : eventItem(e, esc([e.myRole, e.location].filter(Boolean).join(' · ')), confirmBadge(e))).join('')
+      const isGrouped = f === 'happened' || f === 'dropped';
+      $('#ev-list', el).innerHTML = (by ? `<p class="small muted" style="margin:0 0 6px">📄 ${esc(by)} — ${list.length} אירועים</p>` : '')
+        + (isGrouped && list.length ? `<p class="small muted" style="margin:0 0 6px">${list.length} אירועים · לחץ על שנה ואז על חודש</p>` : '')
+        + (list.length
+        ? (isGrouped ? grouped(list) : list.slice(0, 200).map(itemHtml).join(''))
         : `<p class="empty">${all ? 'לא נמצאו אירועים' : 'אין אירועים שאתה משובץ אליהם'}</p>`);
     };
     if (!all) $('#ev-search', el).placeholder = '🔍 חיפוש באירועים שלי';
@@ -495,6 +520,10 @@ PAGES.events = {
       ev.preventDefault(); ev.stopPropagation();
       const e = events.find(x => String(x.row) === b.dataset.stRow);
       if (e) changeStatusDialog(e, () => draw());
+    }, true);
+    $('#ev-list', el).addEventListener('toggle', ev => {
+      const d = ev.target.closest && ev.target.closest('details.ev-grp');
+      if (d && !q) d.open ? openGroups.add(d.dataset.g) : openGroups.delete(d.dataset.g);
     }, true);
     $('#ev-list', el).addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('.st-edit, .h-edit')) { ev.preventDefault(); ev.target.click(); } });
     const hSel = $('#ev-handler', el);
