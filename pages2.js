@@ -751,7 +751,7 @@ PAGES.requests = {
       ${can('requests') ? '<a class="btn block" href="#/request-new" style="margin-bottom:12px">📨 שאלה / בקשת אישור חדשה</a>' : ''}
       <div class="chips">${boxes.map(([k, t]) => `<a class="chip ${k === box ? 'on' : ''}" href="#/requests?box=${k}">${t}</a>`).join('')}</div>
       ${listCard(`⏳ ממתינות (${pending.length})`, pending.map(reqItem), box === 'in' ? 'אין בקשות שמחכות לך 🎉' : 'אין בקשות ממתינות')}
-      ${done.length ? listCard('📁 טופלו', done.slice(0, 50).map(reqItem), '') : ''}`;
+      ${done.length ? fold(`📁 טופלו (${done.length})`, `<div class="list">${done.slice(0, 50).map(reqItem).join('')}</div>`, false) : ''}`;
   }
 };
 

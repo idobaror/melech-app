@@ -441,3 +441,9 @@ details.price-panel[open] > summary { margin-bottom: 8px; padding-bottom: 6px; b
 .tix-banner .muted { color: #6e6680; }
 .cal-cell.flight:not(.sel) { background: #e4e2e9; }
 .card.cal-flight-card { background: #ecebf0; }
+
+details.req-done { margin-top: 8px; }
+details.req-done > summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 6px 2px; list-style: none; }
+details.req-done > summary::-webkit-details-marker { display: none; }
+details.req-done > summary::after { content: " ‹"; display: inline-block; transform: rotate(-90deg); transition: transform .2s; }
+details.req-done[open] > summary::after { transform: rotate(90deg); }

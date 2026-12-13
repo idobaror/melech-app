@@ -222,13 +222,21 @@ function reqItem(q) {
   </a>`;
 }
 
+// בקשות שכבר נענו — ממוזערות בתוך "✔️ נענו (N)", נפתחות בלחיצה
+function reqListFolded(list) {
+  const pending = list.filter(q => q.status === 'ממתין');
+  const done = list.filter(q => q.status !== 'ממתין');
+  return (pending.length ? `<div class="list">${pending.map(reqItem).join('')}</div>` : '') +
+    (done.length ? `<details class="req-done"><summary>✔️ נענו (${done.length})</summary><div class="list">${done.map(reqItem).join('')}</div></details>` : '');
+}
+
 function requestsSection(d, e) {
   const list = d.requests || [];
   if (!list.length && !can('requests')) return '';
   return `<section class="card">
     <div class="card-head"><h2>📨 שאלות ובקשות אישור</h2>
       ${can('requests') ? `<a class="btn sm secondary" href="#/request-new?row=${e.row}&k=${encodeURIComponent(e.key)}">+ חדשה</a>` : ''}</div>
-    ${list.length ? `<div class="list">${list.map(reqItem).join('')}</div>` : '<p class="empty">אין בקשות על האירוע הזה</p>'}
+    ${list.length ? reqListFolded(list) : '<p class="empty">אין בקשות על האירוע הזה</p>'}
   </section>`;
 }
 
@@ -334,7 +342,7 @@ PAGES.home = {
     }
 
     if (d.requestsMine && d.requestsMine.length) {
-      h += listCard('📤 בקשות ששלחתי', d.requestsMine.map(reqItem), '', '<a class="small" href="#/requests?box=out">הכול</a>');
+      h += `<section class="card"><div class="card-head"><h2>📤 בקשות ששלחתי</h2><a class="small" href="#/requests?box=out">הכול</a></div>${reqListFolded(d.requestsMine)}</section>`;
     }
 
     if (d.waitingForQuote) {
@@ -1381,7 +1389,7 @@ function requestsFold(d, e) {
   if (!list.length && !can('requests')) return '';
   const pending = list.filter(q => q.status === 'ממתין').length;
   return fold('📨 שאלות ובקשות', `${can('requests') ? `<a class="btn sm secondary" href="#/request-new?row=${e.row}&k=${encodeURIComponent(e.key)}">+ חדשה</a>` : ''}
-    ${list.length ? `<div class="list">${list.map(reqItem).join('')}</div>` : '<p class="empty">אין בקשות על האירוע הזה</p>'}`, pending > 0, list.length ? `<span class="badge${pending ? ' warn' : ''}">${list.length}</span>` : '');
+    ${list.length ? reqListFolded(list) : '<p class="empty">אין בקשות על האירוע הזה</p>'}`, pending > 0, list.length ? `<span class="badge${pending ? ' warn' : ''}">${list.length}</span>` : '');
 }
 
 function notesFold(list) {
