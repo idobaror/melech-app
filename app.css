@@ -455,3 +455,4 @@ details.ev-grp[open] > summary::after { transform: rotate(90deg); }
 details.ev-year > summary { font-size: 17px; }
 details.ev-month { margin-inline-start: 12px; }
 details.ev-month > summary { font-size: 15px; font-weight: 600; }
+.chips.chips-wrap { flex-wrap: wrap; overflow-x: visible; }

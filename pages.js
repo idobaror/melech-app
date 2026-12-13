@@ -437,7 +437,7 @@ PAGES.events = {
       <input id="ev-search" type="search" placeholder="🔍 חיפוש לפי שם, מיקום או סוג" style="margin-bottom:10px">
       ${Object.keys(people).length ? `<select id="ev-person" style="margin-bottom:10px"><option value="">👥 כל הצוות</option>${Object.keys(people).sort((a, b) => people[a].localeCompare(people[b], 'he')).map(id => `<option value="${esc(id)}" ${id === person ? 'selected' : ''}>${esc(people[id])}</option>`).join('')}</select>` : ''}
       ${authors.length ? `<select id="ev-by" style="margin-bottom:10px"><option value="">📄 הצעות של: כולם</option>${authors.map(n => `<option value="${esc(n)}" ${n === by ? 'selected' : ''}>📄 הצעות של: ${esc(n)}</option>`).join('')}</select>` : ''}
-      <div class="chips">${filters.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join('')}</div>
+      <div class="chips chips-wrap">${filters.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join('')}</div>
       ${canView('sales') ? `<select id="ev-handler" style="margin-bottom:10px;display:none"><option value="">👤 כל המטפלים</option><option value="me">👤 שלי</option><option value="none">👤 לא משויכות</option></select>` : ''}
       <section class="card"><div id="ev-list" class="list"></div></section>`;
     let hf = r.q.get('h') || '';
@@ -485,8 +485,8 @@ PAGES.events = {
         if (e.standby) return false;   // S.B. — רק בסינון שלו
         const active = all ? e.status && e.status !== 'נפל' : true;   // "האירועים שלי" כבר בלי נופלים
         switch (f) {
-          case 'happened': return e.status === 'קרה' || (e.date && e.date < today && ['סגור', 'בסגירה'].includes(e.status));
-          case 'dropped': return e.status === 'נפל';
+          case 'happened': return /קרה|הושלם/.test(e.status || '') || (e.date && e.date < today && ['סגור', 'בסגירה'].includes(e.status));
+          case 'dropped': return /^נפל/.test(e.status || '');
           case 'upcoming': return active && e.date && e.date >= today;
           case 'nocrew': return active && e.date && e.date >= today && !e.crew;
           case 'waiting': return !e.status;
@@ -498,7 +498,7 @@ PAGES.events = {
       list.sort((a, b) => f === 'past' ? (b.date || '').localeCompare(a.date || '')
         : f === 'waiting' ? (b.inquiryAt || '').localeCompare(a.inquiryAt || '') || b.row - a.row   // הפנייה החדשה למעלה
         : (a.date || '9999').localeCompare(b.date || '9999'));
-      const isGrouped = f === 'happened' || f === 'dropped';
+      const isGrouped = f === 'happened' || f === 'dropped' || f === 'past';
       $('#ev-list', el).innerHTML = (by ? `<p class="small muted" style="margin:0 0 6px">📄 ${esc(by)} — ${list.length} אירועים</p>` : '')
         + (isGrouped && list.length ? `<p class="small muted" style="margin:0 0 6px">${list.length} אירועים · לחץ על שנה ואז על חודש</p>` : '')
         + (list.length
