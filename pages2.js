@@ -144,6 +144,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
         <h3 class="small muted" style="margin:16px 0 4px">📎 מפרטים לצירוף</h3>
         <div id="q-specs">${(opts.specs || []).map(sp => `
           <label class="check"><input type="checkbox" name="spec" value="${esc(sp.id)}"> <span>${esc(sp.name)} <a href="${esc(sp.url)}" target="_blank" class="small">צפייה</a></span></label>`).join('')}</div>
+        ${opts.specsNote ? `<p class="small warn-text" style="margin:4px 0 0">⚠️ מפרטי הגברה: ${esc(opts.specsNote)}</p>` : ''}
         <p class="small muted" style="margin:4px 0 0">מסומנים לפי ההגברה וכמות האורחים — אפשר לשנות. נכנסים כקישור במסמך ומצורפים לסוף ה-PDF.</p>
 
         <button class="btn block" type="submit" style="margin-top:16px">✏️ צור מסמך הצעה לעריכה</button>
