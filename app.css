@@ -456,3 +456,10 @@ details.ev-year > summary { font-size: 17px; }
 details.ev-month { margin-inline-start: 12px; }
 details.ev-month > summary { font-size: 15px; font-weight: 600; }
 .chips.chips-wrap { flex-wrap: wrap; overflow-x: visible; }
+
+/* מעבר לאירוע הקודם/הבא */
+.ev-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.ev-nav-btn { display: flex; align-items: center; gap: 6px; max-width: 44%; padding: 6px 10px; border: 1px solid var(--line, #ddd); border-radius: 12px; background: #fff; color: inherit; text-decoration: none; font-size: 13px; }
+.ev-nav-btn span { display: flex; flex-direction: column; min-width: 0; }
+.ev-nav-btn b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ev-nav-btn small { color: var(--muted, #777); font-size: 11.5px; }

@@ -179,7 +179,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
     if (specsTouched) return;
     const n = guests();
     // מלך לבד — די ג׳יי; "מלך מארח" (כל סוג) — להקה מלאה בלי מיקסר מוניטור
-    const ampSpec = String(form.elements.eventType.value || '').includes('מלך מארח') ? 'amp_band' : 'amp_dj';
+    const ampSpec = /מארח|אירוח/.test(String(form.elements.eventType.value || '')) ? 'amp_band' : 'amp_dj';
     const want = [form.elements.amplification.value === 'באחריות הלקוח - לאשר מפרט' ? ampSpec : '',
       !isNaN(n) && n > 1500 ? 'light_l' : !isNaN(n) && n > 500 ? 'light_m' : 'light_s'];
     $$('[name=spec]', box).forEach(c => { c.checked = want.indexOf(c.value) >= 0; });
@@ -296,8 +296,9 @@ function parsePriceTable(rows) {
     if (a && !b) { section = a; return; }
     if (!a) return;
     const pct = b.match(/(\d+(?:\.\d+)?)\s*%/);
-    const plus = b.match(/\+\s*([\d,]+)(?!\s*יורו)/);
-    const it = { section, label: a, text: b, note: '', flags: [] };
+    const plus = b.match(/\+\s*([\d,]+)(?![\d,]*\s*יורו)/);   // "+5,000" — לא "+100 יורו"
+    const eur = b.match(/(\d[\d,]*\s*יורו.*)$/);
+    const it = { section, label: a, text: b, note: '', flags: [], euro: eur ? eur[1].trim() : '' };
     r.slice(2).forEach((v, i) => {
       const t = String(v || '').trim(), h = flagCols[i] || '';
       if (!t) return;
@@ -305,9 +306,10 @@ function parsePriceTable(rows) {
       else if (/^(x|X|✗|לא)$/.test(t)) it.flags.push({ h, on: false });
       else it.note = t;
     });
-    if (pct) { it.kind = 'mult'; it.mult = parseFloat(pct[1]) / 100; it.add = plus ? PRICE_NUM(plus[1]) : 0; if (/יורו/.test(b)) it.note = it.note || b; }
-    else { it.amount = PRICE_NUM(b); it.needsCost = /עלות/.test(b); it.kind = /אירוע|אירוח/.test(section) ? 'base' : /מרחק/.test(a) ? 'dist' : 'extra'; }
-    it.group = it.kind === 'base' ? 'base' : it.kind === 'dist' ? 'dist' : it.kind === 'mult' ? (/חג/.test(a) ? 'holiday' : 'loc') : '';
+    if (pct) { it.kind = 'mult'; it.mult = parseFloat(pct[1]) / 100; it.add = plus ? PRICE_NUM(plus[1]) : 0; }
+    // אירוח זמרים = תוספת על המחיר של מלך הקסטות (לא בסיס בפני עצמו)
+    else { it.amount = PRICE_NUM(b); it.needsCost = /עלות/.test(b); it.kind = /אירוח/.test(section + ' ' + a) ? 'host' : /אירוע/.test(section) ? 'base' : /מרחק/.test(a) ? 'dist' : 'extra'; }
+    it.group = it.kind === 'base' ? 'base' : it.kind === 'host' ? 'host' : it.kind === 'dist' ? 'dist' : it.kind === 'mult' ? (/חג/.test(a) ? 'holiday' : 'loc') : '';
     items.push(it);
   });
   return items;
@@ -326,7 +328,7 @@ function pricePanelHtml(table, e) {
     html += `<label class="pp-row"><input type="${type}" name="pp-${it.group || 'x' + i}" value="${i}" data-i="${i}">
       <span class="pp-label">${esc(it.label)}${flags ? `<span class="pp-flags">${flags}</span>` : ''}${it.note ? `<span class="small muted pp-note" title="${esc(it.note)}">${esc(it.note)}</span>` : ''}</span>
       <span class="pp-price">${esc(it.text)}</span></label>`;
-    if (it.needsCost) html += `<div class="pp-cost" data-for="${i}" hidden><input type="number" min="0" placeholder="עלות הזמר/ים ₪" data-cost="${i}"></div>`;
+    if (it.needsCost) html += `<div class="pp-cost" data-for="${i}" hidden><input type="number" min="0" step="1000" inputmode="numeric" placeholder="עלות הזמר/ים ₪ (בקפיצות של 1,000)" data-cost="${i}"></div>`;
   });
   html += '</div>';
   return `<details class="card price-panel" id="pp"><summary><h2>📋 תמחורים</h2><span class="small muted">מחשבון</span></summary>
@@ -368,11 +370,13 @@ function bindPricePanel(box, form, e, table) {
     const sel = chosen();
     const base = sel.find(it => it.kind === 'base');
     const res = $('#pp-result', panel);
-    if (!base) { res.innerHTML = '<p class="small muted" style="margin:0">בחר אירוע / אירוח כבסיס</p>'; $('#pp-apply', panel).disabled = true; last = null; return; }
+    const host = sel.find(it => it.kind === 'host');
+    if (!base) { res.innerHTML = `<p class="small muted" style="margin:0">${host ? 'האירוח הוא תוספת — בחר גם את סוג האירוע (המחיר של מלך הקסטות)' : 'בחר סוג אירוע כבסיס'}</p>`; $('#pp-apply', panel).disabled = true; last = null; return; }
     const steps = [];
     let b = base.amount || 0;
     steps.push(`${base.label}: ${nis(b)}`);
-    if (base.needsCost) { const c = parseFloat($(`[data-cost="${items.indexOf(base)}"]`, panel).value) || 0; if (c) { b += c; steps.push(`+ עלות זמר/ים ${nis(c)}`); } }
+    if (host) { b += host.amount || 0; steps.push(`+ ${host.label}: ${nis(host.amount || 0)}`); }
+    [base, host].filter(x => x && x.needsCost).forEach(x => { const c = parseFloat($(`[data-cost="${items.indexOf(x)}"]`, panel).value) || 0; if (c) { b += c; steps.push(`+ עלות זמר/ים ${nis(c)}`); } });
     ['loc', 'holiday'].forEach(g => {
       const m = sel.find(it => it.group === g);
       if (m) { b = b * m.mult + (m.add || 0); steps.push(`${m.label}: ×${m.mult}${m.add ? ' + ' + nis(m.add) : ''} → ${nis(b)}`); }
@@ -387,7 +391,7 @@ function bindPricePanel(box, form, e, table) {
     res.innerHTML = `<div class="small">${steps.map(esc).join('<br>')}</div>
       <div class="pp-total">סה"כ: ${nis(total)}</div>
       ${dup.length ? `<p class="small warn-text" style="margin:4px 0 0">⚠️ ${esc(dup.join(', '))} כבר כלול באירוע שנבחר</p>` : ''}
-      ${sel.some(it => it.note && /יורו/.test(it.note)) ? '<p class="small muted" style="margin:4px 0 0">💶 התוספת ביורו לא נכללת בסכום — מציינים בנפרד</p>' : ''}`;
+      ${sel.filter(it => it.euro).map(it => `<p class="small" style="margin:4px 0 0">💶 <b>בנוסף לסכום:</b> ${esc(it.euro)}</p>`).join('')}`;
     $('#pp-apply', panel).disabled = false;
     last = { baseAfter: Math.round(b), dist, extras, sel };
   };

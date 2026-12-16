@@ -681,8 +681,25 @@ PAGES.event = {
     const opts = d.canEdit.length || d.users ? await eventOptions() : {};
     if (!alive()) return;
     renderEvent(el, d, opts);
+    addEventNav(el, d.event, alive);
   }
 };
+
+// ‹ › מעבר לאירוע הקודם/הבא לפי תאריך (בלי S.B. ובלי שנפלו — אלא אם האירוע הנוכחי כזה)
+async function addEventNav(el, cur, alive) {
+  let list;
+  try { list = canView('events_all') ? await api('events_list', { standby: 1 }) : await api('my_events', { includePast: true }); } catch (err) { return; }
+  if (!alive() || !Array.isArray(list)) return;
+  const same = e => String(e.row) === String(cur.row);
+  list = list.filter(e => e.date && (same(e) || (!e.standby && !/^נפל/.test(e.status || ''))))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.row - b.row));
+  const i = list.findIndex(same);
+  if (i < 0 || $('.ev-nav', el)) return;
+  const prev = list[i - 1], next = list[i + 1];
+  if (!prev && !next) return;
+  const lnk = (e, dir) => e ? `<a class="ev-nav-btn" href="${eventHref(e)}" title="${esc(e.displayName || e.name)}">${dir === 'prev' ? '→ ' : ''}<span><b>${esc(e.displayName || e.name)}</b><small>${esc(fmtDate(e.date))}</small></span>${dir === 'next' ? ' ←' : ''}</a>` : '<span></span>';
+  el.insertAdjacentHTML('afterbegin', `<nav class="ev-nav" aria-label="מעבר בין אירועים">${lnk(prev, 'prev')}<span class="small muted">${i + 1}/${list.length}</span>${lnk(next, 'next')}</nav>`);
+}
 
 function eventActionsRow(e) {
   return `<div class="btn-row">
