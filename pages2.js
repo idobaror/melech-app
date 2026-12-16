@@ -104,6 +104,8 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
         <label>הערה כללית</label><input name="notes" value="${esc(e.notes)}">
 
         <div id="q-host" hidden>
+          <label>כמה זמרים המלך מארח</label>
+          <select name="hostSingers" id="q-host-n" style="width:auto"><option value="1">זמר אחד</option><option value="2">שני זמרים</option><option value="3">שלושה זמרים</option></select>
           <label>אופציות (זמרים)</label>
           <div class="options-grid">${(opts.hostOptions || []).map(o => `
             <label class="check"><input type="checkbox" name="opt" value="${esc(o.name)}"><span><b>${esc(o.name)}</b> <span class="muted">${esc(o.info)}</span></span></label>`).join('')}</div>
@@ -195,8 +197,11 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
     $('#q-total', box).textContent = t !== base ? `💰 סה"כ כולל הכל: ₪${t.toLocaleString('he-IL')}` : '';
   };
 
+  let hostNTouched = false;
+  $('#q-host-n', box).addEventListener('change', () => { hostNTouched = true; });
   const toggle = () => {
     const type = $('#q-type', box).value;
+    if (!hostNTouched) $('#q-host-n', box).value = String(hostSingersOf(type));
     $('#q-host', box).hidden = !type.includes('מארח');
     $('#q-singer', box).hidden = !type.includes('מופע זמר');
     ['eilat', 'abroad', 'dist', 'dj', 'vj', 'mc'].forEach(k => { $(`#q-${k}-box`, box).hidden = !on(k); });
@@ -234,7 +239,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
     const data = {};
     ['name', 'status', 'phone', 'eventDate', 'startTime', 'eventType', 'amplification', 'price', 'duration', 'notes',
      'guestCountInWords', 'distanceExtra', 'flightTickets', 'regularRooms', 'upgradedRooms',
-     'abroadFlightTickets', 'abroadRegularRooms', 'abroadUpgradedRooms', 'singerName',
+     'abroadFlightTickets', 'abroadRegularRooms', 'abroadUpgradedRooms', 'singerName', 'hostSingers',
      'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText'].forEach(k => { data[k] = (fd.get(k) || '').toString().trim(); });
     data.isEilat = on('eilat');
     data.isAbroad = on('abroad');
@@ -282,6 +287,9 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
 //   סכום ("25,000") → בסיס/תוספת · אחוז ("150%", "120% … +5,000") → מכפיל (+תוספת) · "+ עלות…" → שדה עלות.
 // =====================================================
 const PRICE_NUM = s => { const m = String(s || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+
+// כמה זמרים לפי שם המוצר ("מלך מארח 2", "…שני זמרים"…) — ברירת מחדל 1
+function hostSingersOf(type) { const t = String(type || ''); return /3|שלוש/.test(t) ? 3 : /2|שני|שתי/.test(t) ? 2 : 1; }
 
 function parsePriceTable(rows) {
   const items = [];
