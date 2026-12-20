@@ -434,7 +434,7 @@ PAGES.events = {
     el.innerHTML = `
       ${eventsViewSwitch('list')}
       ${can('event_create') && writeOn('MAIN') ? '<a class="btn block" href="#/new" style="margin-bottom:12px">+ פנייה חדשה</a>' : ''}
-      <input id="ev-search" type="search" placeholder="🔍 חיפוש לפי שם, מיקום או סוג" style="margin-bottom:10px">
+      <input id="ev-search" type="search" placeholder="🔍 חיפוש לפי שם, מיקום, סוג או 4 ספרות טלפון" style="margin-bottom:10px">
       ${Object.keys(people).length ? `<select id="ev-person" style="margin-bottom:10px"><option value="">👥 כל הצוות</option>${Object.keys(people).sort((a, b) => people[a].localeCompare(people[b], 'he')).map(id => `<option value="${esc(id)}" ${id === person ? 'selected' : ''}>${esc(people[id])}</option>`).join('')}</select>` : ''}
       ${authors.length ? `<select id="ev-by" style="margin-bottom:10px"><option value="">📄 הצעות של: כולם</option>${authors.map(n => `<option value="${esc(n)}" ${n === by ? 'selected' : ''}>📄 הצעות של: ${esc(n)}</option>`).join('')}</select>` : ''}
       <div class="chips chips-wrap">${filters.map(([k, t]) => `<button class="chip" data-f="${k}">${t}</button>`).join('')}</div>
@@ -477,7 +477,7 @@ PAGES.events = {
       const hSel = $('#ev-handler', el);
       if (hSel) hSel.style.display = f === 'waiting' ? '' : 'none';
       const list = events.filter(e => {
-        if (q && !(`${e.name} ${e.location} ${e.eventType} ${e.status} ${e.quoteBy || ''}`.toLowerCase().includes(q))) return false;
+        if (q && !(`${e.name} ${e.location} ${e.eventType} ${e.status} ${e.quoteBy || ''}`.toLowerCase().includes(q)) && !(/^\d{3,4}$/.test(q) && e.phone4 && e.phone4.endsWith(q))) return false;
         if (person && !(e.crewList || []).some(c => c.id === person)) return false;
         if (by && e.quoteBy !== by) return false;
         if (f === 'waiting' && hf && (hf === 'none' ? e.handlerId : hf === 'me' ? e.handlerId !== S.user.id : e.handlerId !== hf)) return false;
