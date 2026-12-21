@@ -363,6 +363,20 @@ PAGES.home = {
     if (d.newRequests && d.newRequests.length) {
       h += listCard('🆕 פניות מהשבוע האחרון', d.newRequests.map(e => eventItem(e, null, statusBadge(e.status))), '', '', '', 4, '#/events');
     }
+    if (d.sbFree && d.sbFree.length) {
+      h += listCard('🟡 S.B. — התאריך פנוי', d.sbFree.map(e => eventItem(e, esc(e.eventType || ''), '<span class="badge ok">פנוי</span>')), '', `<span class="badge">${d.sbFree.length}</span>`, 'sb-free-card', 5, '#/events?f=sb');
+    }
+    if (d.sbPast && d.sbPast.length) {
+      const canDrop = can('sales');
+      h += `<section class="card" id="sb-past-card"><div class="card-head"><h2>⌛ S.B. שהתאריך שלהם עבר</h2><span class="badge">${d.sbPast.length}</span></div>
+        <div class="list">${d.sbPast.map(e => `<div class="item" data-sbp="${e.row}">
+          ${dateBox(e.date)}
+          <a class="grow" href="${eventHref(e)}" style="color:inherit;text-decoration:none"><div class="title">${esc(e.name)}</div><div class="small muted">${esc(e.eventType || '')}</div></a>
+          ${canDrop ? `<button class="btn sm secondary" type="button" data-sb-drop="${e.row}">❌ סמן "נפל"</button>` : ''}
+        </div>`).join('')}</div>
+        ${canDrop && d.sbPast.length > 1 ? `<button class="btn ghost block" type="button" id="sb-drop-all" style="margin-top:8px">❌ סמן את כולם "נפל" (${d.sbPast.length})</button>` : ''}
+      </section>`;
+    }
     if (d.followUps && d.followUps.length) {
       h += `<section class="card"><h2>📝 פולואפ מכירות</h2>${d.followUps.slice(0, 4).map(e => `
         <a class="item" href="${eventHref(e)}" style="align-items:flex-start">
@@ -376,6 +390,22 @@ PAGES.home = {
 
     el.innerHTML = h;
     bindResolve(el, route);
+    if (d.sbPast && d.sbPast.length) {
+      const drop = async (list, btn) => {
+        if (btn) btn.disabled = true;
+        let ok = 0;
+        for (const e of list) {
+          try { await api('event_update', { row: e.row, key: e.key, fields: { status: 'נפל' } }); ok++; }
+          catch (err) { toast('⚠️ ' + e.name + ': ' + err.message, 'bad'); }
+        }
+        if (ok) toast(ok === 1 ? 'סומן "נפל" ✅' : `${ok} אירועים סומנו "נפל" ✅`, 'ok');
+        S.cache.events = null;
+        route(true);
+      };
+      $$('[data-sb-drop]', el).forEach(b => b.addEventListener('click', () => drop(d.sbPast.filter(x => String(x.row) === b.dataset.sbDrop), b)));
+      const all = $('#sb-drop-all', el);
+      if (all) all.addEventListener('click', () => drop(d.sbPast.slice(), all));
+    }
     if (d.waitingForQuote) bindHandlerChips(el, row => d.waitingForQuote.find(x => String(x.row) === row), d.handlerOptions);
     // קישורי גלילה בתוך הדף (לא משנים את הכתובת)
     $$('[data-scroll]', el).forEach(a => a.addEventListener('click', ev => {
