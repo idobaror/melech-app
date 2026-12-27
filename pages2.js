@@ -64,7 +64,7 @@ function tixBanner(d) {
   </section>`;
 }
 
-async function loadQuoteEvent(el, value, opts, alive, openDoc) {
+async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
   const box = $('#q-form', el);
   if (!value) { box.innerHTML = ''; return; }
   const i = value.indexOf('|');
@@ -76,7 +76,11 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   const sameDay = d.sameDay || [];
   const lastEmail = ((d.quotes || []).find(q => q.emailTo) || {}).emailTo || '';
 
+  const prev = !fresh && d.lastForm && d.lastForm.data ? d.lastForm : null;
   box.innerHTML = `
+    ${prev ? `<section class="card" id="q-prev" style="border-color:var(--ok)"><b>📝 ממשיכים מההצעה הקודמת</b> <span class="small muted">(${esc(prev.at || '')}${prev.by ? ' · ' + esc(prev.by) : ''})</span>
+      <p class="small" style="margin:4px 0 0">המחיר, המוצר והתוספות מולאו כמו בהצעה האחרונה — אפשר לשנות ולהפיק שוב.${prev.full ? '' : ' (בהצעה ישנה נשמרו רק מוצר, מחיר ותוספות)'}</p>
+      <button class="btn ghost sm" type="button" id="q-fresh" style="margin-top:6px">↩️ התחל מהתחלה</button></section>` : ''}
     ${tixBanner(d)}
     ${sameDay.length ? `<section class="card" id="q-sameday" style="border-color:var(--warn)"><b>⚠️ יש עוד ${sameDay.length} אירועים באותו יום:</b>
       ${sameDay.map((o, i) => sameDayRow(o, i, e)).join('')}</section>`
@@ -297,6 +301,25 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   form.addEventListener('submit', ev => { ev.preventDefault(); send('save'); });
   $('#q-now', box).addEventListener('click', () => send('save', true));
   $('#q-update', box).addEventListener('click', () => send('update'));
+  // 📝 המשך מההצעה האחרונה: ממלאים את הטופס כמו שהיה (פרטי האירוע עצמם — מהגיליון)
+  if (prev) {
+    const v = prev.data, T = x => x === true || x === 'true';
+    ['eventType', 'amplification', 'price', 'duration', 'distanceExtra', 'flightTickets', 'regularRooms', 'upgradedRooms',
+     'abroadFlightTickets', 'abroadRegularRooms', 'abroadUpgradedRooms', 'singerName', 'hostSingers',
+     'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText'].forEach(k => {
+      const f = form.elements[k];
+      if (f && v[k] !== undefined && v[k] !== '') f.value = v[k];
+    });
+    [['isEilat', 'eilat'], ['isAbroad', 'abroad'], ['hasDistance', 'dist'], ['hasDj', 'dj'], ['hasVj', 'vj'], ['hasMc', 'mc'],
+     ['isHoliday', 'holiday'], ['isHolidayEve', 'holidayEve'], ['hasLehaka', 'lehaka']].forEach(([k, id]) => {
+      if (v[k] !== undefined) $('#q-' + id, box).checked = T(v[k]);
+    });
+    if (v.hostSingers) hostNTouched = true;
+    if (Array.isArray(v.selectedOptions)) $$('[name=opt]', box).forEach(c => { c.checked = v.selectedOptions.indexOf(c.value) >= 0; });
+    if (Array.isArray(v.specs)) { $$('[name=spec]', box).forEach(c => { c.checked = v.specs.indexOf(c.value) >= 0; }); specsTouched = true; }
+    toggle(); warnings();
+    $('#q-fresh', box).addEventListener('click', () => loadQuoteEvent(el, value, opts, alive, openDoc, true));
+  }
   // הגעה מטיוטה בכרטיס האירוע
   const doc = openDoc && (d.quotes || []).find(q => q.docId === openDoc);
   if (doc) (doc.draft ? showQuoteDraft : showQuoteResult)($('#q-result', box), e, doc, lastEmail);
