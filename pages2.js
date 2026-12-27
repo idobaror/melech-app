@@ -93,6 +93,8 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
             </div></div>
           <div><label>תאריך</label><input name="eventDate" value="${esc(e.dateText)}" placeholder="dd/mm/yyyy"></div>
           <div><label>שעת עלייה</label><input name="startTime" value="${esc(e.startTime)}"></div>
+          <div style="grid-column:1/-1"><label class="check" style="margin:0"><input type="checkbox" id="q-draft"> 📝 הצעת טיוטה <span class="small muted">— סימן מים "הצעת טיוטה בלבד", ובמקום תאריך/שעה שחסרים</span></label>
+            <div id="q-warn"></div></div>
           <div><label>מוצר</label><select name="eventType" id="q-type">${optionsHtml(opts.eventTypeOptions, e.eventType)}</select></div>
           <div><label>הגברה</label><select name="amplification">${optionsHtml(opts.amplificationOptions, e.amplification)}</select></div>
           <div><label>כמות אורחים</label><input name="guestCountInWords" value="${esc(e.guestCount || '')}" placeholder="למשל: 300"></div>
@@ -172,6 +174,17 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   });
   const P = opts.pricing || {};
   const on = id => $('#q-' + id, box).checked;
+  // 📝 טיוטה: אוטומטית כשאין שעת עלייה או תאריך מדויק — עד שמשנים ידנית
+  let draftTouched = false;
+  $('#q-draft', box).addEventListener('change', () => { draftTouched = true; });
+  const shabbatNow = () => shabbatWarning(form.elements.eventDate.value, form.elements.startTime.value);
+  const warnings = () => {
+    if (!draftTouched) $('#q-draft', box).checked = !hmOf(form.elements.startTime.value) || !isExactDate(form.elements.eventDate.value);
+    const isEilat = on('eilat') || /אילת/.test((e.location || '') + ' ' + form.elements.name.value);
+    const sameDate = (ymdOf(form.elements.eventDate.value) || []).join('-') === (ymdOf(e.date) || []).join('-');
+    const w = [shabbatNow(), sameDate ? eilatFridayWarning(form.elements.eventDate.value, isEilat, d.prevDay) : ''].filter(Boolean);
+    $('#q-warn', box).innerHTML = w.map(t => `<p class="small" style="margin:6px 0 0;color:var(--warn);font-weight:600">⚠️ ${esc(t)}</p>`).join('');
+  };
   const num = v => parseFloat(String(v || '').replace(/,/g, '').replace(/[^\d.]/g, ''));
   const guests = () => parseInt(String(form.elements.guestCountInWords.value).replace(/[^0-9]/g, ''), 10);
 
@@ -210,6 +223,9 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
     total();
   };
   form.addEventListener('change', toggle);
+  form.addEventListener('change', warnings);
+  form.addEventListener('input', ev => { if (/eventDate|startTime|name/.test(ev.target.name || '')) warnings(); });
+  warnings();
   form.addEventListener('input', ev => { if (/price|Price|distanceExtra|guestCount/.test(ev.target.name || '')) { autoSpecs(); total(); } });
   toggle();
 
@@ -247,6 +263,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
     data.hasDj = on('dj'); data.hasVj = on('vj'); data.hasMc = on('mc');
     data.isHoliday = on('holiday'); data.isHolidayEve = on('holidayEve');
     data.hasLehaka = on('lehaka');
+    data.draftQuote = on('draft');
     data.selectedOptions = $('#q-host', box).hidden ? [] : fd.getAll('opt');
     data.specs = fd.getAll('spec');
     return data;
@@ -257,6 +274,10 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc) {
   const send = async (mode, exportNow) => {
     const data = collect();
     if (mode === 'save' && !data.price) return toast('חסר מחיר', 'bad');
+    if (mode === 'save') {
+      const sh = shabbatNow();
+      if (sh && !confirm('🕯️ ' + sh + '.\nאנחנו בעיקרון לא עובדים בשבת. להפיק בכל זאת?')) return;
+    }
     busy(true, mode !== 'save' ? 'מעדכן…' : exportNow ? 'מפיק הצעה ומצרף מפרטים… (עד דקה)' : 'יוצר מסמך…');
     try {
       const res = await api('quote_create', { row: e.row, key: e.key, mode, data, exportNow: !!exportNow });
@@ -475,6 +496,12 @@ function quoteMsgVars(e, link) {
     'מיקום': e.location || '', 'קישור': link || ''
   };
 }
+// שורה קבועה בסוף ההודעה: טיוטה / תוקף ההצעה
+function quoteTermsLine(res) {
+  return res && res.draftQuote
+    ? '📝 שימו לב: זוהי הצעת טיוטה בלבד — התאריך ו/או השעה עדיין לא סופיים.'
+    : 'ההצעה תקפה לארבעה ימים - מעבר לכך יש לבדוק זמינות מחדש לפני העברת מקדמה וחתימה.';
+}
 function fillTemplate(tpl, vars) {
   return String(tpl).replace(/\{([^{}\s]+)\}/g, (all, k) => (k in vars ? vars[k] : all))
     .replace(/[ \t]*\(\s*\)/g, '').replace(/ {2,}/g, ' ');   // משתנה ריק — בלי סוגריים ריקים
@@ -487,7 +514,7 @@ async function showQuoteResult(box, e, res, lastEmail) {
   const link = res.signToken ? signLink(res.signToken) : res.pdfUrl;
   let tpl = '';
   try { tpl = (await api('quote_options')).waTemplate || ''; } catch (err) { /* ברירת מחדל */ }
-  const msg = fillTemplate(tpl || QUOTE_WA_DEFAULT, quoteMsgVars(e, link));
+  const msg = fillTemplate(tpl || QUOTE_WA_DEFAULT, quoteMsgVars(e, link)) + '\n\n' + quoteTermsLine(res);
   box.innerHTML = `
     <section class="card" style="border-color:var(--ok)">
       <h2>✅ ההצעה מוכנה</h2>
@@ -512,7 +539,7 @@ async function showQuoteResult(box, e, res, lastEmail) {
       <form id="q-mail" hidden>
         <label>מייל הלקוח</label><input name="to" type="email" required value="${esc(lastEmail)}" placeholder="client@example.com">
         <label>נושא</label><input name="subject" value="${esc('הצעת מחיר — ' + e.name)}">
-        <label>הודעה</label><textarea name="body" rows="4">${esc(`היי, מה נשמע?\nמצורפת הצעת המחיר עבור ${e.name}.${res.signToken ? `\n\nלאישור וחתימה דיגיטלית: ${signLink(res.signToken)}` : ''}\n\nלכל שאלה אני כאן,\nמלך הקסטות`)}</textarea>
+        <label>הודעה</label><textarea name="body" rows="5">${esc(`היי, מה נשמע?\nמצורפת הצעת המחיר עבור ${e.name}.${res.signToken ? `\n\nלאישור וחתימה דיגיטלית: ${signLink(res.signToken)}` : ''}\n\n${quoteTermsLine(res)}\n\nלכל שאלה אני כאן,\nמלך הקסטות`)}</textarea>
         <p class="small muted">ה-PDF יצורף למייל${S.user.env === 'production' ? '' : ' · 🧪 בסביבת בדיקה המייל יגיע אליך ולא ללקוח'}</p>
         <button class="btn block" type="submit">שלח מייל</button>
       </form>

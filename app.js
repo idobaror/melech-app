@@ -41,6 +41,56 @@ function inquiryText(s) {
   return m ? `📩 פנייה ${+m[3]}/${+m[2]}/${m[1].slice(2)}${m[4] ? ' ' + m[4] : ''}` : '';
 }
 
+// 🕯️ שבת — שקיעה בתל אביב (אלגוריתם Almanac), כניסה = שקיעה −18 דק', יציאה = שקיעה +40 דק'
+function sunsetTA(y, m, d) {
+  const rad = Math.PI / 180, lat = 32.08, lng = 34.78;
+  const N = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 86400000);
+  const lh = lng / 15, t = N + (18 - lh) / 24, M = 0.9856 * t - 3.289;
+  let L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634 + 360) % 360;
+  let RA = (Math.atan(0.91764 * Math.tan(L * rad)) / rad + 360) % 360;
+  RA = (RA + Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90) / 15;
+  const sinDec = 0.39782 * Math.sin(L * rad), cosDec = Math.cos(Math.asin(sinDec));
+  const cosH = (Math.cos(90.833 * rad) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad));
+  const H = Math.acos(cosH) / rad / 15;
+  const UT = ((H + RA - 0.06571 * t - 6.622 - lh) % 24 + 24) % 24;
+  return new Date(Date.UTC(y, m - 1, d) + UT * 3600000);
+}
+function hmJerusalem(dt) { return dt.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }); }
+// תאריך מהטופס (dd/mm/yyyy) או ISO → [y, m, d]
+function ymdOf(s) {
+  s = String(s || '').trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return [+m[1], +m[2], +m[3]];
+  m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/.exec(s);
+  return m ? [m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]] : null;
+}
+function isExactDate(s) { return !!ymdOf(s); }
+function hmOf(s) { const m = /(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? String(m[1]).padStart(2, '0') + ':' + m[2] : ''; }
+// מחזיר הודעה אם האירוע אחרי כניסת שבת (שישי) או לפני צאת שבת (שבת); אחרת ''
+function shabbatWarning(date, time) {
+  const ymd = ymdOf(date), hm = hmOf(time);
+  if (!ymd || !hm) return '';
+  const [y, m, d] = ymd, dow = new Date(y, m - 1, d).getDay();
+  const ss = sunsetTA(y, m, d);
+  if (dow === 5) {
+    const enter = hmJerusalem(new Date(ss.getTime() - 18 * 60000));
+    if (hm >= enter || hm < '06:00') return `האירוע ביום שישי ב-${hm}, אחרי כניסת שבת (כ-${enter}, ת"א)`;
+  }
+  if (dow === 6) {
+    const out = hmJerusalem(new Date(ss.getTime() + 40 * 60000));
+    if (hm < out) return `האירוע בשבת ב-${hm}, לפני צאת שבת (כ-${out}, ת"א)`;
+  }
+  return '';
+}
+// ✈️ אילת ביום שישי + אירוע על הפרק ערב לפני
+function eilatFridayWarning(date, isEilat, prevDay) {
+  const ymd = ymdOf(date);
+  if (!ymd || !isEilat || !(prevDay || []).length) return '';
+  if (new Date(ymd[0], ymd[1] - 1, ymd[2]).getDay() !== 5) return '';
+  return `אירוע באילת ביום שישי — ויש ${prevDay.length === 1 ? 'אירוע' : prevDay.length + ' אירועים'} על הפרק ערב לפני (חמישי): ` +
+    prevDay.map(o => `${o.name}${o.startTime ? ' ' + o.startTime : ''}${o.location ? ' · ' + o.location : ''} (${o.status})`).join(' | ');
+}
+
 function fmtDate(iso) {
   const d = parseIso(iso);
   if (!d) return '';

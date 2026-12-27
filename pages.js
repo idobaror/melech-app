@@ -9,7 +9,11 @@ function eventItem(e, sub, extraBadge, href) {
     ${dateBox(e.date)}
     <div class="grow">
       <div class="title">${esc(e.name)}${e.tickets ? ' <span class="tag-tix">🎟️ כרטיסים</span>' : ''}${e.proposalFor ? ` <span class="tag-for">${esc(e.proposalFor)}</span>` : ''}${e.quoteBy ? ` <span class="tag-by" title="הפיק/ה את ההצעה">📄 ${esc(e.quoteBy)}</span>` : ''}</div>
-      <div class="sub">${sub != null ? sub : esc([e.startTime, e.eventType].filter(Boolean).join(' · '))}</div>
+      <div class="sub">${(() => {
+        const meta = [e.startTime ? '⏰ ' + esc(e.startTime) : '', e.quoteAt ? `<span class="muted">(📄 הצעה אחרונה ${esc(e.quoteAt)})</span>` : ''].filter(Boolean).join(' ');
+        const rest = sub != null ? sub : esc(e.eventType || '');
+        return [meta, rest].filter(Boolean).join(' · ');
+      })()}</div>
     </div>
     ${extraBadge || ''}
     <span class="chev">‹</span>
@@ -1440,6 +1444,10 @@ function bindSameDay(el, d, e) {
     toast(await copyText(b.dataset.copyPhone) ? 'המספר הועתק 📋' : 'לא הצלחתי להעתיק', 'ok')));
 }
 
+function eventWarnings(d, e) {
+  const w = [shabbatWarning(e.date, e.startTime), eilatFridayWarning(e.date, /אילת/.test((e.location || '') + ' ' + (e.name || '')), d.prevDay)].filter(Boolean);
+  return w.map(t => `<section class="card" style="border-color:var(--warn)"><b>⚠️ ${esc(t)}</b></section>`).join('');
+}
 function sameDayFold(d, e) {
   if (!d.sameDay) return '';
   if (!d.sameDay.length) return e.date ? `<section class="card"><b>✅ התאריך פנוי</b> <span class="small muted">— אין אירועים נוספים באותו יום</span></section>` : '';
@@ -1498,7 +1506,7 @@ function renderEvent(el, d, opts) {
     ${quotesFold(d)}
     ${contractsFold(d)}
     ${requestsFold(d, e)}
-    ${sameDayFold(d, e)}
+    ${eventWarnings(d, e)}${sameDayFold(d, e)}
     ${notesFold(d.notes)}
     ${historyFold(d)}`;
   bindMyConfirm(el, e);
@@ -1571,7 +1579,18 @@ PAGES.calendar = {
         <p class="small muted" style="margin:10px 0 0">${d.events.length} אירועים החודש${d.all ? '' : ' (שלך)'}${blocked.size ? ` · ${blocked.size} ימים שסימנת כלא זמין` : ''}</p>
         <button class="btn ${blockMode ? '' : 'ghost'} block" id="block-toggle" style="margin-top:10px">${blockMode ? '✓ סיימתי לסמן' : '🚫 סמן ימים שאני לא זמין'}</button>
         ${blockMode ? '<p class="small" style="margin:8px 0 0;color:var(--bad)">לחץ על יום כדי לסמן / לבטל. מי שמשבץ יראה את זה.</p>' : ''}
+        ${d.canAddManual && !blockMode ? '<button class="btn ghost block" id="cal-add-open" style="margin-top:8px">✍️ הוספת אירוע ידני ליומן</button>' : ''}
       </section>
+      ${d.canAddManual ? `<section class="card" id="cal-add" hidden><h2>✍️ אירוע ידני ביומן</h2>
+        <form id="cal-add-form">
+          <label style="margin-top:0">כותרת</label><input name="title" required maxlength="200" placeholder="למשל: חזרה באולפן">
+          <div class="grid2"><div><label>תאריך</label><input name="date" type="date" required></div>
+            <div><label>שעת התחלה (לא חובה)</label><input name="time" type="time"></div>
+            <div><label>שעת סיום (לא חובה)</label><input name="endTime" type="time"></div></div>
+          <label>הערה</label><textarea name="note" rows="2"></textarea>
+          <p class="small muted">נכנס ישירות ליומן גוגל (לא לגיליון). בלי שעה — אירוע של יום שלם.</p>
+          <div class="btn-row"><button class="btn" type="submit">הוסף ליומן</button><button class="btn ghost" type="button" id="cal-add-close">ביטול</button></div>
+        </form></section>` : ''}
       <div id="cal-day"></div>`;
 
     const drawDay = () => {
@@ -1603,6 +1622,19 @@ PAGES.calendar = {
       history.replaceState(null, '', `#/calendar?m=${d.month}&d=${selected}`);
       drawDay();
     }));
+    if ($('#cal-add-open', el)) {
+      const card = $('#cal-add', el), f = $('#cal-add-form', el);
+      $('#cal-add-open', el).addEventListener('click', () => { card.hidden = false; f.date.value = selected || ''; f.title.focus(); card.scrollIntoView({ behavior: 'smooth' }); });
+      $('#cal-add-close', el).addEventListener('click', () => { card.hidden = true; });
+      f.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+        try {
+          await api('calendar_add_manual', { title: f.title.value, date: f.date.value, time: f.time.value, endTime: f.endTime.value, note: f.note.value });
+          toast('נוסף ליומן ✅', 'ok'); f.reset(); card.hidden = true;
+        } catch (err) { toast(err.message, 'bad'); } finally { btn.disabled = false; }
+      });
+    }
     $('#block-toggle', el).addEventListener('click', () => {
       location.hash = `#/calendar?m=${d.month}${blockMode ? '' : '&block=1'}`;
     });
