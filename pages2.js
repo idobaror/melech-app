@@ -78,8 +78,8 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
 
   const prev = !fresh && d.lastForm && d.lastForm.data ? d.lastForm : null;
   box.innerHTML = `
-    ${prev ? `<section class="card" id="q-prev" style="border-color:var(--ok)"><b>📝 ממשיכים מההצעה הקודמת</b> <span class="small muted">(${esc(prev.at || '')}${prev.by ? ' · ' + esc(prev.by) : ''})</span>
-      <p class="small" style="margin:4px 0 0">המחיר, המוצר והתוספות מולאו כמו בהצעה האחרונה — אפשר לשנות ולהפיק שוב.${prev.full ? '' : ' (בהצעה ישנה נשמרו רק מוצר, מחיר ותוספות)'}</p>
+    ${prev ? `<section class="card" id="q-prev" style="border-color:var(--ok)"><b>📝 ממשיכים מההצעה הקודמת</b> ${prev.at ? `<span class="small muted">(${esc(prev.at)}${prev.by ? ' · ' + esc(prev.by) : ''})</span>` : ''}
+      <p class="small" style="margin:4px 0 0">${prev.fromSheet ? 'המחיר (ו-DJ/VJ אם רשומים) מולאו לפי הגיליון — ההצעה הקודמת יצאה לפני שהאפליקציה שמרה את כל הטופס.' : 'המחיר, המוצר והתוספות מולאו כמו בהצעה האחרונה — אפשר לשנות ולהפיק שוב.' + (prev.full ? '' : ' (בהצעה ישנה נשמרו רק מוצר, מחיר ותוספות)')}</p>
       <button class="btn ghost sm" type="button" id="q-fresh" style="margin-top:6px">↩️ התחל מהתחלה</button></section>` : ''}
     ${tixBanner(d)}
     ${sameDay.length ? `<section class="card" id="q-sameday" style="border-color:var(--warn)"><b>⚠️ יש עוד ${sameDay.length} אירועים באותו יום:</b>
