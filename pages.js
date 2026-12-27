@@ -445,7 +445,7 @@ PAGES.events = {
     if (all) S.cache.events = { v: events.filter(e => !e.standby), t: Date.now() };   // שאר המסכים — בלי S.B.
 
     const filters = [['upcoming', 'קרובים']];
-    if (all) filters.push(['nocrew', 'בלי צוות']);
+    if (all) filters.push(['nocrew', 'בלי צוות'], ['host', '👑 מלך מארח'], ['singer', '🎤 מופעי זמר']);
     if (canView('sales')) filters.push(['waiting', 'ממתינים להצעה']);
     if (canView('billing')) filters.push(['unpaid', 'לגבייה']);
     filters.push(['past', 'עבר']);
@@ -523,6 +523,8 @@ PAGES.events = {
           case 'dropped': return /^נפל/.test(e.status || '');
           case 'upcoming': return active && e.date && e.date >= today;
           case 'nocrew': return active && e.date && e.date >= today && !e.crew;
+          case 'host': return active && e.date && e.date >= today && /מארח/.test(e.eventType || '');        // מלך מארח 1/2/3 — הכול יחד
+          case 'singer': return active && e.date && e.date >= today && /מופע זמר/.test(e.eventType || '');
           case 'waiting': return !e.status;
           case 'unpaid': return e.unpaid === true;   // השרת מחשב: קרה, עבר, "חשבונות" לא "הושלם", ולא שולם לפי הרישום
           case 'past': return e.date && e.date < today;
