@@ -139,7 +139,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
         <div id="q-eilat-box" class="grid2" hidden>
           <div><label>כרטיסי טיסה</label><input type="number" name="flightTickets" value="3" min="0"></div>
           <div><label>חדרים רגילים</label><input type="number" name="regularRooms" value="2" min="0"></div>
-          <div><label>חדרים משודרגים</label><input type="number" name="upgradedRooms" value="4" min="0"></div>
+          <div><label>חדרים משודרגים</label><input type="number" name="upgradedRooms" value="2" min="0"></div>
         </div>
         <label class="check"><input type="checkbox" id="q-abroad"> 🌍 אירוע בחו"ל</label>
         <div id="q-abroad-box" class="grid2" hidden>
@@ -216,9 +216,14 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
 
   let hostNTouched = false;
   $('#q-host-n', box).addEventListener('change', () => { hostNTouched = true; });
+  // ✈️ אילת — ברירת מחדל לפי המוצר (מלך מארח: הרכב גדול), עד שמשנים ידנית
+  let eilatTouched = false;
+  $('#q-eilat-box', box).addEventListener('input', () => { eilatTouched = true; });
+  const eilatDefaults = type => /מארח/.test(type) ? { flightTickets: 11, regularRooms: 9, upgradedRooms: 3 } : { flightTickets: 3, regularRooms: 2, upgradedRooms: 2 };
   const toggle = () => {
     const type = $('#q-type', box).value;
     if (!hostNTouched) $('#q-host-n', box).value = String(hostSingersOf(type));
+    if (!eilatTouched) { const dft = eilatDefaults(type); Object.keys(dft).forEach(k => { form.elements[k].value = dft[k]; }); }
     $('#q-host', box).hidden = !type.includes('מארח');
     $('#q-singer', box).hidden = !type.includes('מופע זמר');
     ['eilat', 'abroad', 'dist', 'dj', 'vj', 'mc'].forEach(k => { $(`#q-${k}-box`, box).hidden = !on(k); });
@@ -315,6 +320,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
       if (v[k] !== undefined) $('#q-' + id, box).checked = T(v[k]);
     });
     if (v.hostSingers) hostNTouched = true;
+    if (T(v.isEilat) && v.flightTickets !== undefined) eilatTouched = true;   // אילת מההצעה הקודמת — נשארים עם מה שהיה
     if (Array.isArray(v.selectedOptions)) $$('[name=opt]', box).forEach(c => { c.checked = v.selectedOptions.indexOf(c.value) >= 0; });
     if (Array.isArray(v.specs)) { $$('[name=spec]', box).forEach(c => { c.checked = v.specs.indexOf(c.value) >= 0; }); specsTouched = true; }
     toggle(); warnings();
