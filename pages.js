@@ -1013,12 +1013,19 @@ function detailsCard(d, opts) {
     <div class="chips-row">
       ${e.phone ? `<a class="chip-btn wa" href="${waLink(e.phone)}" target="_blank">וואטסאפ</a><a class="chip-btn" href="tel:${esc(e.phone)}">📞 חייג</a>` : ''}
       <button class="chip-btn" type="button" id="ev-copy">📋 העתק פרטים</button>
+      ${d.shareTo ? `<button class="chip-btn" type="button" id="ev-share-open">📤 שלח לצוות</button>` : ''}
       ${link && e.phone && missing.length ? `<a class="chip-btn" target="_blank" href="${waLink(e.phone, clientMsg)}">📲 שלח טופס ללקוח</a>` : ''}
       ${link ? `<button class="chip-btn" type="button" id="ev-copy-link">🔗 העתק קישור לטופס</button>` : ''}
       ${can('quotes') ? `<a class="chip-btn" href="#/quote?row=${e.row}&k=${encodeURIComponent(e.key)}">📄 הצעה</a>` : ''}
       ${can('protocol') ? `<a class="chip-btn" href="#/protocol?row=${e.row}&k=${encodeURIComponent(e.key)}">🔧 הקמה</a>` : ''}
       ${canEditAny ? `<button class="chip-btn brand" type="button" id="ev-edit-open">✏️ עריכה</button>` : ''}
     </div>
+    ${d.shareTo ? `<div id="ev-share" hidden style="margin-top:10px">
+      <label style="margin-top:0">📤 קישור לדף האירוע — למי?</label>
+      ${d.shareTo.length ? `<div class="chips-row">${d.shareTo.map(u => `<button class="chip-btn wa" type="button" data-share="${esc(u.id)}">💬 ${esc(u.name)}</button>`).join('')}</div>` : '<p class="small muted">אין אנשי משרד עם טלפון ברשימת המשתמשים</p>'}
+      <label>הערה (לא חובה)</label><input id="ev-share-note" placeholder="למשל: תכיני הצעה, הלקוח מחכה">
+      <button class="chip-btn" type="button" id="ev-share-copy" style="margin-top:6px">🔗 העתק קישור</button>
+    </div>` : ''}
     ${canEditAny ? editForm(d, opts, canStaffFill) : ''}
     ${!writeOn('MAIN') && d.canEdit.length === 0 && (can('event_edit') || can('sales')) ? `<p class="small muted" style="margin:8px 0 0">${PARALLEL_NOTE}</p>` : ''}
   </section>`;
@@ -1063,6 +1070,20 @@ function editForm(d, opts, canStaffFill) {
 function bindDetails(el, d) {
   const e = d.event, cf = d.clientForm;
   $('#ev-copy', el).addEventListener('click', async () => toast(await copyText(eventCopyText(e, cf)) ? 'הפרטים הועתקו 📋' : 'לא הצלחתי להעתיק', 'ok'));
+  if ($('#ev-share-open', el)) {
+    const url = location.origin + location.pathname + '#/event/' + e.row + '?k=' + encodeURIComponent(e.key);
+    const shareMsg = () => {
+      const note = $('#ev-share-note', el).value.trim();
+      return `👑 ${e.displayName || e.name}${e.date ? ' · ' + fmtDate(e.date) : ''}${e.status ? ' · ' + e.status : ''}\n`
+        + (note ? note + '\n' : '') + `לפתיחה באפליקציה: ${url}\n— ${S.user.name}`;
+    };
+    $('#ev-share-open', el).addEventListener('click', () => { const b = $('#ev-share', el); b.hidden = !b.hidden; });
+    $$('[data-share]', el).forEach(b => b.addEventListener('click', () => {
+      const u = d.shareTo.find(x => x.id === b.dataset.share);
+      if (u) window.open(waLink(u.phone, shareMsg()), '_blank');
+    }));
+    $('#ev-share-copy', el).addEventListener('click', async () => toast(await copyText(shareMsg()) ? 'הקישור הועתק 📋' : 'לא הצלחתי להעתיק', 'ok'));
+  }
   if ($('#ev-copy-link', el)) $('#ev-copy-link', el).addEventListener('click', async () =>
     toast(await copyText(clientFormLink(cf.token)) ? 'הקישור לטופס הלקוח הועתק 🔗' : 'לא הצלחתי להעתיק', 'ok'));
   // שינוי סטטוס בלחיצה על התגית (וידוא → בחירה), כמו ברשימת האירועים
