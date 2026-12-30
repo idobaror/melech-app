@@ -122,11 +122,13 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
         </div>
 
         <h3 class="small muted" style="margin:16px 0 0">תוספות</h3>
-        ${[['dj', '🎧 DJ', 'D.j. - תוספת DJ מטעמינו'], ['vj', '🎥 VJ', 'כולל צוות V.J (צוות צילום מעגל סגור) מטעמינו'], ['mc', '🎙️ מנחה', 'תוספת מנחה מטעמינו']].map(([k, label, text]) => `
+        ${[['dj', '🎧 DJ', 'D.j. - תוספת DJ מטעמינו'], ['vj', '🎥 VJ', 'כולל צוות V.J (צוות צילום מעגל סגור) מטעמינו'], ['mc', '🎙️ מנחה', 'תוספת מנחה מטעמינו'],
+           ['al', '🔊 הגברה ותאורה מטעמינו <span class="small muted">(אירוע עסקי, לפני מע"מ)</span>', 'המחיר כולל הגברה ותאורה מטעמינו למופע'],
+           ['ex', '➕ תוספת ידנית למחיר', '']].map(([k, label, text]) => `
         <label class="check"><input type="checkbox" id="q-${k}"> ${label}</label>
         <div id="q-${k}-box" hidden>
-          <div class="grid2"><div><label>מחיר</label><input name="${k}Price" value="${(opts.pricing || {})[k] || ''}" inputmode="numeric"></div></div>
-          <label>הטקסט בהצעה</label><textarea name="${k}CustomText" rows="2">${esc(text)}</textarea>
+          <div class="grid2"><div><label>מחיר</label><input name="${k}Price" value="${k === 'al' ? (opts.pricing || {}).ampLight || 10000 : (opts.pricing || {})[k] || ''}" inputmode="numeric"${k === 'ex' ? ' placeholder="סכום התוספת"' : ''}></div></div>
+          <label>${k === 'al' ? 'הטקסט בהצעה (במקום שורת ההגברה)' : k === 'ex' ? 'הטקסט בהצעה <span class="small muted">(לא חובה — הסכום נכנס למחיר בכל מקרה)</span>' : 'הטקסט בהצעה'}</label><textarea name="${k}CustomText" rows="2"${k === 'ex' ? ' placeholder="למשל: תוספת שעה נוספת"' : ''}>${esc(text)}</textarea>
         </div>`).join('')}
 
         <label class="check"><input type="checkbox" id="q-dist"> 🚗 תוספת מרחק</label>
@@ -199,7 +201,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
     const n = guests();
     // מלך לבד — די ג׳יי; "מלך מארח" (כל סוג) — להקה מלאה בלי מיקסר מוניטור
     const ampSpec = /מארח|אירוח/.test(String(form.elements.eventType.value || '')) ? 'amp_band' : 'amp_dj';
-    const want = [form.elements.amplification.value === 'באחריות הלקוח - לאשר מפרט' ? ampSpec : '',
+    const want = [ampSpec,   // תמיד — גם כשההגברה כלולה במחיר או מטעמינו
       !isNaN(n) && n > 1500 ? 'light_l' : !isNaN(n) && n > 500 ? 'light_m' : 'light_s'];
     $$('[name=spec]', box).forEach(c => { c.checked = want.indexOf(c.value) >= 0; });
   };
@@ -209,7 +211,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
     const base = num(form.elements.price.value);
     if (isNaN(base)) return $('#q-total', box).textContent = '';
     let t = base;
-    ['dj', 'vj', 'mc'].forEach(k => { if (on(k)) { const p = num(form.elements[k + 'Price'].value); if (!isNaN(p)) t += p; } });
+    ['dj', 'vj', 'mc', 'al', 'ex'].forEach(k => { if (on(k)) { const p = num(form.elements[k + 'Price'].value); if (!isNaN(p)) t += p; } });
     if (on('dist')) { const x = num(form.elements.distanceExtra.value); if (!isNaN(x)) t += x; }
     $('#q-total', box).textContent = t !== base ? `💰 סה"כ כולל הכל: ₪${t.toLocaleString('he-IL')}` : '';
   };
@@ -226,7 +228,7 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
     if (!eilatTouched) { const dft = eilatDefaults(type); Object.keys(dft).forEach(k => { form.elements[k].value = dft[k]; }); }
     $('#q-host', box).hidden = !type.includes('מארח');
     $('#q-singer', box).hidden = !type.includes('מופע זמר');
-    ['eilat', 'abroad', 'dist', 'dj', 'vj', 'mc'].forEach(k => { $(`#q-${k}-box`, box).hidden = !on(k); });
+    ['eilat', 'abroad', 'dist', 'dj', 'vj', 'mc', 'al', 'ex'].forEach(k => { $(`#q-${k}-box`, box).hidden = !on(k); });
     if (on('holiday') && on('holidayEve')) $('#q-holiday', box).checked = false;
     autoSpecs();
     total();
@@ -265,7 +267,9 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
     ['name', 'status', 'phone', 'eventDate', 'startTime', 'eventType', 'amplification', 'price', 'duration', 'notes',
      'guestCountInWords', 'distanceExtra', 'flightTickets', 'regularRooms', 'upgradedRooms',
      'abroadFlightTickets', 'abroadRegularRooms', 'abroadUpgradedRooms', 'singerName', 'hostSingers',
-     'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText'].forEach(k => { data[k] = (fd.get(k) || '').toString().trim(); });
+     'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText',
+     'alPrice', 'alCustomText', 'exPrice', 'exCustomText'].forEach(k => { data[k] = (fd.get(k) || '').toString().trim(); });
+    data.hasAl = on('al'); data.hasEx = on('ex');
     data.isEilat = on('eilat');
     data.isAbroad = on('abroad');
     data.hasDistance = on('dist');
@@ -311,12 +315,13 @@ async function loadQuoteEvent(el, value, opts, alive, openDoc, fresh) {
     const v = prev.data, T = x => x === true || x === 'true';
     ['eventType', 'amplification', 'price', 'duration', 'distanceExtra', 'flightTickets', 'regularRooms', 'upgradedRooms',
      'abroadFlightTickets', 'abroadRegularRooms', 'abroadUpgradedRooms', 'singerName', 'hostSingers',
-     'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText'].forEach(k => {
+     'djPrice', 'djCustomText', 'vjPrice', 'vjCustomText', 'mcPrice', 'mcCustomText',
+     'alPrice', 'alCustomText', 'exPrice', 'exCustomText'].forEach(k => {
       const f = form.elements[k];
       if (f && v[k] !== undefined && v[k] !== '') f.value = v[k];
     });
     [['isEilat', 'eilat'], ['isAbroad', 'abroad'], ['hasDistance', 'dist'], ['hasDj', 'dj'], ['hasVj', 'vj'], ['hasMc', 'mc'],
-     ['isHoliday', 'holiday'], ['isHolidayEve', 'holidayEve'], ['hasLehaka', 'lehaka']].forEach(([k, id]) => {
+     ['isHoliday', 'holiday'], ['isHolidayEve', 'holidayEve'], ['hasLehaka', 'lehaka'], ['hasAl', 'al'], ['hasEx', 'ex']].forEach(([k, id]) => {
       if (v[k] !== undefined) $('#q-' + id, box).checked = T(v[k]);
     });
     if (v.hostSingers) hostNTouched = true;
@@ -389,6 +394,11 @@ function pricePanelHtml(table, e) {
     if (it.needsCost) html += `<div class="pp-cost" data-for="${i}" hidden><input type="number" min="0" step="1000" inputmode="numeric" placeholder="עלות הזמר/ים ₪ (בקפיצות של 1,000)" data-cost="${i}"></div>`;
   });
   html += '</div>';
+  html += `<div class="pp-sec"><div class="pp-sec-title">תוספות ידניות</div>
+    <label class="pp-row"><input type="checkbox" id="pp-al"><span class="pp-label">🔊 הגברה ותאורה מטעמינו למופע <span class="small muted">(אירוע עסקי, לפני מע"מ)</span></span>
+      <span class="pp-price"><input type="number" id="pp-al-amt" value="10000" min="0" step="500" inputmode="numeric" style="width:100px"></span></label>
+    <label class="pp-row"><input type="checkbox" id="pp-ex"><span class="pp-label">➕ תוספת ידנית למחיר</span>
+      <span class="pp-price"><input type="number" id="pp-ex-amt" placeholder="סכום" min="0" step="500" inputmode="numeric" style="width:100px"></span></label></div>`;
   return `<details class="card price-panel" id="pp"><summary><h2>📋 תמחורים</h2><span class="small muted">מחשבון</span></summary>
     <div class="pp-body">${html}</div>
     <div class="pp-result" id="pp-result"><p class="small muted" style="margin:0">סמן שורות כדי לחשב מחיר</p></div>
@@ -444,6 +454,10 @@ function bindPricePanel(box, form, e, table) {
     let total = b;
     if (dist) { total += dist.amount; steps.push(`+ ${dist.label} ${nis(dist.amount)}`); }
     extras.forEach(x => { total += x.amount; steps.push(`+ ${x.label} ${nis(x.amount)}`); });
+    const man = k => $('#pp-' + k, panel).checked ? (parseFloat($('#pp-' + k + '-amt', panel).value) || 0) : 0;
+    const al = man('al'), exm = man('ex');
+    if (al) { total += al; steps.push(`+ הגברה ותאורה מטעמינו ${nis(al)}`); }
+    if (exm) { total += exm; steps.push(`+ תוספת ידנית ${nis(exm)}`); }
     // תוספת שכבר כלולה בבסיס ("כולל ויג'יי")
     const dup = extras.filter(x => base.flags.some(f => f.on && f.h.replace(/^כולל\s*/, '') && x.label.includes(f.h.replace(/^כולל\s*/, '').replace(/'/g, '')))).map(x => x.label);
     res.innerHTML = `<div class="small">${steps.map(esc).join('<br>')}</div>
@@ -451,11 +465,14 @@ function bindPricePanel(box, form, e, table) {
       ${dup.length ? `<p class="small warn-text" style="margin:4px 0 0">⚠️ ${esc(dup.join(', '))} כבר כלול באירוע שנבחר</p>` : ''}
       ${sel.filter(it => it.euro).map(it => `<p class="small" style="margin:4px 0 0">💶 <b>בנוסף לסכום:</b> ${esc(it.euro)}</p>`).join('')}`;
     $('#pp-apply', panel).disabled = false;
-    last = { baseAfter: Math.round(b), dist, extras, sel };
+    last = { baseAfter: Math.round(b), dist, extras, sel, al, exm };
   };
   panel.addEventListener('change', calc);
-  panel.addEventListener('input', ev => { if (ev.target.dataset.cost != null) calc(); });
-  $('#pp-clear', panel).addEventListener('click', () => { $$('input[data-i]', panel).forEach(x => { x.checked = false; x.dataset.was = ''; }); calc(); });
+  panel.addEventListener('input', ev => {
+    if (ev.target.dataset.cost != null) calc();
+    if (/^pp-(al|ex)-amt$/.test(ev.target.id)) { $('#' + ev.target.id.replace('-amt', ''), panel).checked = !!ev.target.value; calc(); }
+  });
+  $('#pp-clear', panel).addEventListener('click', () => { $$('input[data-i]', panel).forEach(x => { x.checked = false; x.dataset.was = ''; }); $('#pp-al', panel).checked = false; $('#pp-ex', panel).checked = false; calc(); });
   // החלה על טופס ההצעה: מחיר בסיס (אחרי מכפילים) + סימון התוספות בסעיפים שלהן — בלי ספירה כפולה
   $('#pp-apply', panel).addEventListener('click', () => {
     if (!last) return;
@@ -467,6 +484,8 @@ function bindPricePanel(box, form, e, table) {
       set('#q-' + k, !!x);
       if (x && form.elements[k + 'Price']) form.elements[k + 'Price'].value = x.amount;
     });
+    set('#q-al', !!last.al); if (last.al) form.elements.alPrice.value = last.al;
+    set('#q-ex', !!last.exm); if (last.exm) form.elements.exPrice.value = last.exm;
     set('#q-dist', !!last.dist);
     if (last.dist) form.elements.distanceExtra.value = last.dist.amount;
     const loc = last.sel.find(it => it.group === 'loc'), hol = last.sel.find(it => it.group === 'holiday');
